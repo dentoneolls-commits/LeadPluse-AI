@@ -42,7 +42,7 @@ export default function App() {
   const [leads, setLeads] = useState<EnrichedLead[]>([]);
   const [userPayments, setUserPayments] = useState<PaymentSubmission[]>([]);
   const [seoSettings, setSeoSettings] = useState<SeoSettings>({
-    googleSiteVerification: 'YOUR_CODE',
+    googleSiteVerification: 'ZUUd5e-XCyNfSoGddmdyZ2jhKIJxr1fKt9aVWX_qN9k',
     canonicalDomain: '',
   });
 
@@ -91,7 +91,8 @@ export default function App() {
         if (snap.exists()) {
           const data = snap.data() as SeoSettings;
           setSeoSettings({
-            googleSiteVerification: data.googleSiteVerification || 'YOUR_CODE',
+            googleSiteVerification:
+              data.googleSiteVerification || 'ZUUd5e-XCyNfSoGddmdyZ2jhKIJxr1fKt9aVWX_qN9k',
             canonicalDomain: data.canonicalDomain || '',
             updatedAt: data.updatedAt,
           });
