@@ -1,0 +1,6 @@
+{
+  "name": "LeadPulse AI",
+  "description": "Find decision-makers, enrich company data, and generate hyper-personalized cold outreach emails and LinkedIn DMs in seconds.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
