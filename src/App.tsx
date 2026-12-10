@@ -8,9 +8,7 @@ import {
   collection,
   doc,
   onSnapshot,
-  orderBy,
   query,
-  setDoc,
   where,
 } from 'firebase/firestore';
 import {
@@ -18,6 +16,7 @@ import {
   handleFirestoreError,
   OperationType,
 } from './firebase';
+import { provisionTrialWithAbuseCheck } from './utils/trialGuard';
 import { usePWAInstall } from './hooks/usePWAInstall';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { LandingPage } from './components/LandingPage';
@@ -133,27 +132,11 @@ export default function App() {
         if (snap.exists()) {
           setUserProfile(snap.data() as UserProfile);
         } else {
-          // Initialize trial profile if missing (e.g. first login after manual creation)
-          const now = new Date();
-          const trialEnds = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
-          const email = firebaseUser.email || '';
-          const fallbackProfile: UserProfile = {
-            uid,
-            email,
-            businessName: email.split('@')[0] || 'My Team',
-            trial_starts_at: now.toISOString(),
-            trial_ends_at: trialEnds.toISOString(),
-            subscription_status: 'trial',
-            subscription_expires_at: null,
-            credits_remaining: 25,
-            role: email.toLowerCase() === 'dentoneolls@gmail.com' ? 'admin' : 'user',
-            createdAt: now.toISOString(),
-          };
           try {
-            await setDoc(doc(db, 'users', uid), fallbackProfile);
-            setUserProfile(fallbackProfile);
-          } catch (err) {
-            handleFirestoreError(err, OperationType.WRITE, `users/${uid}`);
+            const provisioned = await provisionTrialWithAbuseCheck(db, firebaseUser);
+            setUserProfile(provisioned);
+          } catch {
+            // handled inside provisionTrialWithAbuseCheck
           }
         }
       },
@@ -176,18 +159,17 @@ export default function App() {
 
     const leadsQuery = query(
       collection(db, 'enriched_leads'),
-      where('uid', '==', uid),
-      orderBy('createdAt', 'desc')
+      where('uid', '==', uid)
     );
     const unsubLeads = onSnapshot(
       leadsQuery,
       (snap) => {
-        setLeads(
-          snap.docs.map((d) => ({
-            id: d.id,
-            ...(d.data() as Omit<EnrichedLead, 'id'>),
-          }))
-        );
+        const items = snap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<EnrichedLead, 'id'>),
+        }));
+        items.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+        setLeads(items);
       },
       (err) => {
         handleFirestoreError(err, OperationType.LIST, 'enriched_leads');
@@ -196,18 +178,17 @@ export default function App() {
 
     const paymentsQuery = query(
       collection(db, 'payments'),
-      where('uid', '==', uid),
-      orderBy('createdAt', 'desc')
+      where('uid', '==', uid)
     );
     const unsubPayments = onSnapshot(
       paymentsQuery,
       (snap) => {
-        setUserPayments(
-          snap.docs.map((d) => ({
-            id: d.id,
-            ...(d.data() as Omit<PaymentSubmission, 'id'>),
-          }))
-        );
+        const items = snap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<PaymentSubmission, 'id'>),
+        }));
+        items.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+        setUserPayments(items);
       },
       (err) => {
         handleFirestoreError(err, OperationType.LIST, 'payments');

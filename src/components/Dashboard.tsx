@@ -120,14 +120,23 @@ export const Dashboard: React.FC<DashboardProps> = ({
     }
   }, [offerProfile]);
 
-  const nowMs = Date.now();
+  const [nowMs, setNowMs] = React.useState(() => Date.now());
+  React.useEffect(() => {
+    const timer = window.setInterval(() => setNowMs(Date.now()), 60000);
+    return () => window.clearInterval(timer);
+  }, []);
+
   const trialEndsMs = new Date(userProfile.trial_ends_at).getTime();
-  const daysLeft = Math.max(0, Math.ceil((trialEndsMs - nowMs) / (1000 * 60 * 60 * 24)));
+  const remainingMs = Math.max(0, trialEndsMs - nowMs);
+  const hoursLeft = Math.floor(remainingMs / (1000 * 60 * 60));
+  const minutesLeft = Math.floor((remainingMs % (1000 * 60 * 60)) / (1000 * 60));
   const isProActive =
     userProfile.subscription_status === 'active' &&
     (!userProfile.subscription_expires_at ||
       new Date(userProfile.subscription_expires_at).getTime() > nowMs);
-  const isTrialExpired = !isProActive && trialEndsMs <= nowMs;
+  const isTrialExpired =
+    !isProActive &&
+    (userProfile.subscription_status === 'expired' || trialEndsMs <= nowMs);
   const isLocked = isTrialExpired || (!isProActive && userProfile.credits_remaining <= 0);
   const isAdmin =
     userProfile.role === 'admin' || userProfile.email.toLowerCase() === 'dentoneolls@gmail.com';
@@ -343,7 +352,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
     { id: 'enricher', label: 'Company Enricher', shortLabel: 'Enricher', icon: <Globe className="w-4 h-4" /> },
     { id: 'crm', label: `Outreach CRM (${leads.length})`, shortLabel: 'CRM', icon: <Users className="w-4 h-4" /> },
     { id: 'offer', label: 'Offer Profile', shortLabel: 'Offer', icon: <Settings className="w-4 h-4" /> },
-    { id: 'billing', label: 'Pro & M-Pesa', shortLabel: 'Billing', icon: <CreditCard className="w-4 h-4" /> },
+    { id: 'billing', label: 'Pro & PayPal', shortLabel: 'Billing', icon: <CreditCard className="w-4 h-4" /> },
     ...(isAdmin
       ? [{ id: 'admin' as DashboardTab, label: 'Admin Panel', shortLabel: 'Admin', icon: <ShieldCheck className="w-4 h-4" /> }]
       : []),
@@ -425,7 +434,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
             <span className="font-mono text-xs text-slate-600 tabular-nums hidden sm:inline">
               {isProActive
                 ? 'Pro Active'
-                : `${daysLeft}d Trial · ${userProfile.credits_remaining} Credits`}
+                : isTrialExpired
+                ? 'Trial Ended · 0 Credits'
+                : `${hoursLeft}h ${minutesLeft}m Trial · ${userProfile.credits_remaining} Credits`}
             </span>
             {!isProActive && (
               <button
@@ -464,18 +475,19 @@ export const Dashboard: React.FC<DashboardProps> = ({
               </span>
             ) : isLocked ? (
               <span>
-                {isTrialExpired
-                  ? 'Your 7-day free trial has ended.'
+                {userProfile.trial_blocked_reason
+                  ? userProfile.trial_blocked_reason
+                  : isTrialExpired
+                  ? 'Your 24-hour free trial has ended.'
                   : 'You have used all 25 free trial credits.'}{' '}
-                Upgrade via M-Pesa Pochi la Biashara (KES 13,000 / $99 mo) to continue generating leads and pitches.
+                Upgrade via PayPal ($99/mo) to unlock all Pro features immediately.
               </span>
             ) : (
               <span className="tabular-nums">
                 <strong>
-                  {daysLeft} {daysLeft === 1 ? 'Day' : 'Days'} Left in Your Free Trial
+                  {hoursLeft}h {minutesLeft}m Left in Your 24-Hour Free Trial
                 </strong>{' '}
                 · {userProfile.credits_remaining} Enrichment Credits Remaining
-                {userProfile.subscription_status === 'pending' ? ' · M-Pesa Payment Pending Review' : ''}
               </span>
             )}
           </div>
@@ -486,7 +498,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               onClick={() => setActiveTab('billing')}
               className="font-semibold text-blue-700 hover:underline whitespace-nowrap"
             >
-              View Upgrade &amp; M-Pesa Details →
+              Upgrade with PayPal →
             </button>
           )}
         </div>
@@ -512,7 +524,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     <div>
                       <h3 className="font-bold text-sm text-red-900">Lead Search Locked</h3>
                       <p className="text-xs text-red-800 mt-0.5">
-                        Upgrade to LeadPulse Pro (KES 13,000 / $99 per month) to unlock unlimited prospect searches.
+                        Upgrade to LeadPulse Pro ($99 per month via PayPal) to unlock unlimited prospect searches.
                       </p>
                     </div>
                   </div>
@@ -1167,12 +1179,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
             </div>
           )}
 
-          {/* 5. BILLING & M-PESA */}
+          {/* 5. BILLING & PAYPAL */}
           {activeTab === 'billing' && (
             <BillingView userProfile={userProfile} userPayments={userPayments} />
           )}
 
-          {/* 6. ADMIN APPROVAL & SEO */}
+          {/* 6. ADMIN & SEO */}
           {activeTab === 'admin' && isAdmin && (
             <AdminPanelView
               seoSettings={seoSettings}

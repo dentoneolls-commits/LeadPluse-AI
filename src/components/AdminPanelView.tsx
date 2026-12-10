@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import {
   CheckCircle2,
-  XCircle,
   Globe,
   Download,
   Save,
   Database,
+  ShieldAlert,
 } from 'lucide-react';
 import {
   collection,
@@ -14,7 +14,6 @@ import {
   orderBy,
   query,
   setDoc,
-  writeBatch,
 } from 'firebase/firestore';
 import { initFirebaseServices, handleFirestoreError, OperationType } from '../firebase';
 import type { PaymentSubmission, SeoSettings } from '../types';
@@ -29,15 +28,13 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
   onOpenFirebaseConfig,
 }) => {
   const [payments, setPayments] = useState<PaymentSubmission[]>([]);
-  const [filter, setFilter] = useState<'pending' | 'all'>('pending');
-  const [processingId, setProcessingId] = useState<string | null>(null);
   const [paymentError, setPaymentError] = useState('');
 
   const [verificationCode, setVerificationCode] = useState(
     seoSettings.googleSiteVerification || ''
   );
   const [canonicalDomain, setCanonicalDomain] = useState(
-    seoSettings.canonicalDomain || (typeof window !== 'undefined' ? window.location.origin : 'https://leadpulse.ai')
+    seoSettings.canonicalDomain || 'https://leadpluse-ai.vercel.app'
   );
   const [savingSeo, setSavingSeo] = useState(false);
   const [seoMessage, setSeoMessage] = useState('');
@@ -73,55 +70,6 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
     return () => unsub();
   }, []);
 
-  const handleApprove = async (payment: PaymentSubmission) => {
-    const { db } = initFirebaseServices();
-    if (!db) return;
-    setProcessingId(payment.id);
-    setPaymentError('');
-    try {
-      const now = new Date();
-      const expiresAt = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
-      const batch = writeBatch(db);
-
-      batch.update(doc(db, 'payments', payment.id), {
-        status: 'approved',
-        approvedAt: now.toISOString(),
-      });
-
-      batch.update(doc(db, 'users', payment.uid), {
-        subscription_status: 'active',
-        subscription_expires_at: expiresAt.toISOString(),
-        credits_remaining: 1000,
-      });
-
-      await batch.commit();
-    } catch (err: unknown) {
-      const handled = handleFirestoreError(err, OperationType.UPDATE, `payments/${payment.id}`);
-      setPaymentError(handled.message);
-    } finally {
-      setProcessingId(null);
-    }
-  };
-
-  const handleReject = async (payment: PaymentSubmission) => {
-    const { db } = initFirebaseServices();
-    if (!db) return;
-    setProcessingId(payment.id);
-    setPaymentError('');
-    try {
-      const batch = writeBatch(db);
-      batch.update(doc(db, 'payments', payment.id), {
-        status: 'rejected',
-      });
-      await batch.commit();
-    } catch (err: unknown) {
-      const handled = handleFirestoreError(err, OperationType.UPDATE, `payments/${payment.id}`);
-      setPaymentError(handled.message);
-    } finally {
-      setProcessingId(null);
-    }
-  };
-
   const handleSaveSeo = async (e: React.FormEvent) => {
     e.preventDefault();
     const { db } = initFirebaseServices();
@@ -147,31 +95,14 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
   const handleDownloadSitemap = () => {
     const liveBase = (
       canonicalDomain.trim() ||
-      (typeof window !== 'undefined' ? window.location.origin : 'https://leadpulse.ai')
+      (typeof window !== 'undefined' ? window.location.origin : 'https://leadpluse-ai.vercel.app')
     ).replace(/\/+$/, '');
-    const today = new Date().toISOString().slice(0, 10);
     const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>${liveBase}/</loc>
-    <lastmod>${today}</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>1.0</priority>
   </url>
-  <url>
-    <loc>${liveBase}/#capabilities</loc>
-    <lastmod>${today}</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>${liveBase}/#pricing</loc>
-    <lastmod>${today}</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-</urlset>
-`;
+</urlset>`;
     const blob = new Blob([xml], { type: 'application/xml;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -183,18 +114,15 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
     URL.revokeObjectURL(url);
   };
 
-  const visiblePayments =
-    filter === 'pending' ? payments.filter((p) => p.status === 'pending') : payments;
-
   return (
     <div className="space-y-8 max-w-5xl">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="font-display text-2xl font-bold text-slate-900">
-            Admin Approval &amp; Search Console SEO
+            Admin PayPal Ledger &amp; Search Console SEO
           </h2>
           <p className="text-sm text-slate-600 mt-1">
-            Approve pending M-Pesa Pochi la Biashara payments in one click and manage Google Search Console verification.
+            Monitor completed PayPal subscriptions and manage Google Search Console verification.
           </p>
         </div>
 
@@ -208,36 +136,20 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
         </button>
       </div>
 
-      {/* Real-Time M-Pesa Payments Queue */}
+      {/* Real-Time PayPal Ledger */}
       <section className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="font-display text-lg font-bold text-slate-900">
-              M-Pesa Verification Queue
+              PayPal Live Transactions ({payments.length})
             </h3>
             <p className="text-xs text-slate-500">
-              Approving activates the user&rsquo;s Pro Plan subscription for 30 days in Firestore.
+              PayPal payments automatically unlock Pro Plan features for 30 days in Firestore.
             </p>
           </div>
-          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
-            <button
-              type="button"
-              onClick={() => setFilter('pending')}
-              className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${
-                filter === 'pending' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
-              }`}
-            >
-              Pending ({payments.filter((p) => p.status === 'pending').length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setFilter('all')}
-              className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${
-                filter === 'all' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
-              }`}
-            >
-              All ({payments.length})
-            </button>
+          <div className="flex items-center gap-1.5 text-xs font-medium text-slate-600">
+            <ShieldAlert className="w-4 h-4 text-blue-700" />
+            <span>24h Trial Anti-Abuse Active</span>
           </div>
         </div>
 
@@ -247,15 +159,13 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
           </div>
         )}
 
-        {visiblePayments.length === 0 ? (
+        {payments.length === 0 ? (
           <div className="p-8 text-center text-sm text-slate-500">
-            {filter === 'pending'
-              ? 'No pending M-Pesa verification codes right now.'
-              : 'No M-Pesa payment submissions yet.'}
+            No PayPal transactions recorded yet.
           </div>
         ) : (
           <div className="divide-y divide-slate-200">
-            {visiblePayments.map((p) => (
+            {payments.map((p) => (
               <div
                 key={p.id}
                 className="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
@@ -263,51 +173,22 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                 <div className="space-y-1">
                   <div className="flex items-center gap-3 flex-wrap">
                     <span className="font-mono text-sm font-bold text-slate-900">
-                      {p.mpesaCode}
+                      {p.paypalOrderId || p.id}
                     </span>
                     <span className="text-xs text-slate-500">·</span>
-                    <span className="font-mono text-xs text-slate-700">{p.senderPhone}</span>
-                    <span className="text-xs text-slate-500">·</span>
                     <span className="font-mono text-xs font-semibold text-slate-900 tabular-nums">
-                      KES {p.amountKES?.toLocaleString('en-US') || '13,000'}
+                      {p.currency || 'USD'} {(p.amount ?? p.amountUSD ?? 99).toLocaleString('en-US')}
                     </span>
                   </div>
                   <div className="text-xs text-slate-500">
-                    {p.userEmail} · Submitted {new Date(p.createdAt).toLocaleString()}
+                    Account: {p.userEmail} · Payer: {p.payerEmail || p.userEmail} ·{' '}
+                    {new Date(p.createdAt).toLocaleString()}
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
-                  {p.status === 'pending' ? (
-                    <>
-                      <button
-                        type="button"
-                        disabled={processingId === p.id}
-                        onClick={() => handleApprove(p)}
-                        className="min-h-[40px] px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 disabled:opacity-60 flex items-center gap-1.5 whitespace-nowrap"
-                      >
-                        <CheckCircle2 className="w-4 h-4" />
-                        Approve (30 Days)
-                      </button>
-                      <button
-                        type="button"
-                        disabled={processingId === p.id}
-                        onClick={() => handleReject(p)}
-                        className="min-h-[40px] px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-1.5 whitespace-nowrap"
-                      >
-                        <XCircle className="w-4 h-4 text-red-600" />
-                        Reject
-                      </button>
-                    </>
-                  ) : (
-                    <span
-                      className={`text-xs font-semibold ${
-                        p.status === 'approved' ? 'text-emerald-700' : 'text-red-700'
-                      }`}
-                    >
-                      {p.status === 'approved' ? 'Approved · Active' : 'Rejected'}
-                    </span>
-                  )}
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700 shrink-0">
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>{p.status === 'completed' ? 'Completed · Active' : p.status}</span>
                 </div>
               </div>
             ))}
@@ -339,7 +220,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
               type="text"
               value={verificationCode}
               onChange={(e) => setVerificationCode(e.target.value)}
-              placeholder="Paste verification token (e.g. abc123XYZ...)"
+              placeholder="Paste verification token"
               className="w-full min-h-[44px] rounded-xl border border-slate-300 px-3.5 py-2.5 font-mono text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
             />
           </div>
@@ -353,7 +234,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
               type="url"
               value={canonicalDomain}
               onChange={(e) => setCanonicalDomain(e.target.value)}
-              placeholder="https://your-domain.com"
+              placeholder="https://leadpluse-ai.vercel.app"
               className="w-full min-h-[44px] rounded-xl border border-slate-300 px-3.5 py-2.5 font-mono text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
             />
           </div>

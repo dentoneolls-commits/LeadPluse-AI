@@ -3,4 +3,4 @@ Allow: /
 Disallow: /dashboard
 Disallow: /admin
 
-Sitemap: https://leadpulse.ai/sitemap.xml
+Sitemap: https://leadpluse-ai.vercel.app/sitemap.xml

@@ -1,4 +1,4 @@
-export type SubscriptionStatus = 'trial' | 'pending' | 'active';
+export type SubscriptionStatus = 'trial' | 'expired' | 'active';
 export type UserRole = 'user' | 'admin';
 export type LeadStatus = 'New Lead' | 'Contacted' | 'Replied' | 'Meeting Booked';
 export type PitchTone = 'Direct' | 'Friendly' | 'Case-Study Driven';
@@ -6,12 +6,15 @@ export type PitchTone = 'Direct' | 'Friendly' | 'Case-Study Driven';
 export interface UserProfile {
   uid: string;
   email: string;
+  normalizedEmail?: string;
+  deviceFingerprint?: string;
   businessName: string;
   trial_starts_at: string;
   trial_ends_at: string;
   subscription_status: SubscriptionStatus;
   subscription_expires_at: string | null;
   credits_remaining: number;
+  trial_blocked_reason?: string | null;
   role: UserRole;
   createdAt?: string;
 }
@@ -70,12 +73,14 @@ export interface PaymentSubmission {
   uid: string;
   userEmail: string;
   appName: string;
-  mpesaCode: string;
-  senderPhone: string;
-  amountKES: number;
-  status: 'pending' | 'approved' | 'rejected';
+  provider: 'paypal';
+  paypalOrderId: string;
+  payerEmail: string;
+  amount: number;
+  currency: string;
+  amountUSD: number;
+  status: 'completed' | 'pending' | 'failed';
   createdAt: string;
-  approvedAt?: string;
 }
 
 export interface SeoSettings {

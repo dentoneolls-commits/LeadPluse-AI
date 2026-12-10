@@ -373,6 +373,135 @@ async function startServer() {
     }
   });
 
+  const PAYPAL_LIVE_CLIENT_ID =
+    process.env.VITE_PAYPAL_CLIENT_ID ||
+    'BAAdigt4bbp-Pp8kCMnm0QRhv8r2mDsYYKutt5IceM2Pw8eqRIy4KaWDlaOsvGLIbOdlYNzvYB5zhuNTng';
+  const PAYPAL_API_BASE = 'https://api-m.paypal.com';
+
+  async function getPayPalAccessToken(): Promise<string> {
+    const clientSecret = process.env.PAYPAL_CLIENT_SECRET;
+    if (!clientSecret) {
+      throw new Error('PAYPAL_CLIENT_SECRET is not configured on the server.');
+    }
+    const auth = Buffer.from(`${PAYPAL_LIVE_CLIENT_ID}:${clientSecret}`).toString('base64');
+    const tokenResp = await fetch(`${PAYPAL_API_BASE}/v1/oauth2/token`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Basic ${auth}`,
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: 'grant_type=client_credentials',
+    });
+    const tokenData = (await tokenResp.json()) as { access_token?: string; error_description?: string };
+    if (!tokenResp.ok || !tokenData.access_token) {
+      throw new Error(tokenData.error_description || 'Failed to obtain PayPal access token.');
+    }
+    return tokenData.access_token;
+  }
+
+  let paypalServerVerifiedCache: { checkedAt: number; ok: boolean } | null = null;
+
+  async function isPayPalServerVerified(): Promise<boolean> {
+    if (!process.env.PAYPAL_CLIENT_SECRET) return false;
+    const now = Date.now();
+    if (paypalServerVerifiedCache && now - paypalServerVerifiedCache.checkedAt < 5 * 60 * 1000) {
+      return paypalServerVerifiedCache.ok;
+    }
+    try {
+      await getPayPalAccessToken();
+      paypalServerVerifiedCache = { checkedAt: now, ok: true };
+      return true;
+    } catch (err) {
+      console.warn(
+        'PayPal REST API credentials not active for server verification; using PayPal JS SDK checkout:',
+        err instanceof Error ? err.message : err
+      );
+      paypalServerVerifiedCache = { checkedAt: now, ok: false };
+      return false;
+    }
+  }
+
+  app.get('/api/paypal/config', async (_req: Request, res: Response) => {
+    const serverVerificationEnabled = await isPayPalServerVerified();
+    res.json({
+      clientId: PAYPAL_LIVE_CLIENT_ID,
+      serverVerificationEnabled,
+    });
+  });
+
+  app.post('/api/paypal/create-order', async (req: Request, res: Response) => {
+    try {
+      const currency = typeof req.body?.currency === 'string' ? req.body.currency.toUpperCase() : 'USD';
+      const allowedCurrencies = new Set(['USD', 'EUR', 'GBP', 'CAD', 'AUD']);
+      const safeCurrency = allowedCurrencies.has(currency) ? currency : 'USD';
+      const rates: Record<string, number> = {
+        USD: 99,
+        EUR: 91,
+        GBP: 78,
+        CAD: 139,
+        AUD: 152,
+      };
+      const value = (rates[safeCurrency] || 99).toFixed(2);
+
+      const accessToken = await getPayPalAccessToken();
+      const orderResp = await fetch(`${PAYPAL_API_BASE}/v2/checkout/orders`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          intent: 'CAPTURE',
+          purchase_units: [
+            {
+              description: 'LeadPulse AI Pro Plan (30-Day Subscription)',
+              amount: {
+                currency_code: safeCurrency,
+                value,
+              },
+            },
+          ],
+        }),
+      });
+      const orderData = (await orderResp.json()) as { id?: string; message?: string };
+      if (!orderResp.ok || !orderData.id) {
+        return res.status(400).json({ error: orderData.message || 'Failed to create PayPal order.' });
+      }
+      return res.json({ id: orderData.id });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'PayPal order creation failed.';
+      return res.status(500).json({ error: message });
+    }
+  });
+
+  app.post('/api/paypal/capture-order', async (req: Request, res: Response) => {
+    try {
+      const orderId = typeof req.body?.orderID === 'string' ? req.body.orderID.trim() : '';
+      if (!/^[A-Z0-9]{10,40}$/i.test(orderId)) {
+        return res.status(400).json({ error: 'Invalid PayPal order ID.' });
+      }
+      const accessToken = await getPayPalAccessToken();
+      const captureResp = await fetch(
+        `${PAYPAL_API_BASE}/v2/checkout/orders/${encodeURIComponent(orderId)}/capture`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            'Content-Type': 'application/json',
+          },
+        }
+      );
+      const captureData = await captureResp.json();
+      if (!captureResp.ok) {
+        return res.status(400).json({ error: captureData?.message || 'PayPal capture failed.' });
+      }
+      return res.json({ capture: captureData });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'PayPal capture error.';
+      return res.status(500).json({ error: message });
+    }
+  });
+
   if (process.env.NODE_ENV !== 'production') {
     process.env.DISABLE_HMR = 'true';
     const { createServer: createViteServer } = await import('vite');
@@ -384,10 +513,12 @@ async function startServer() {
       try {
         const result = await vite.transformRequest('/@vite/client');
         if (!result) return next();
-        const patched = result.code.replaceAll(
-          'await wsTransport.connect(handlers);',
-          'return;'
-        );
+        const patched = result.code
+          .replaceAll('await wsTransport.connect(handlers);', 'return;')
+          .replaceAll(
+            'ws.send(JSON.stringify(data));',
+            'if (typeof ws !== "undefined" && ws && ws.readyState === 1) ws.send(JSON.stringify(data));'
+          );
         res.setHeader('Content-Type', 'application/javascript');
         return res.send(patched);
       } catch (err) {

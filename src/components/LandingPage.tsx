@@ -135,7 +135,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   onClick={onStartTrial}
                   className="min-h-[48px] px-6 py-3.5 rounded-xl bg-blue-700 text-white text-sm sm:text-base font-semibold hover:bg-blue-800 transition-colors flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
                 >
-                  Start Your 1-Week Free Trial
+                  Start Your 24-Hour Free Trial
                   <ArrowRight className="w-4 h-4" />
                 </button>
 
@@ -150,7 +150,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </div>
 
               <div className="text-xs text-slate-500 flex flex-wrap items-center gap-x-4 gap-y-1">
-                <span>7-day free trial included</span>
+                <span>24-hour free trial with Google Sign-In</span>
                 <span aria-hidden="true">·</span>
                 <span>25 lead enrichment credits</span>
                 <span aria-hidden="true">·</span>
@@ -173,7 +173,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           {/* 4-Column Grounded Metric Strip */}
           <div className="mt-12 grid grid-cols-2 lg:grid-cols-4 gap-4 border-t border-slate-200 pt-8">
             <div>
-              <div className="font-mono text-2xl sm:text-3xl font-semibold text-slate-900 tabular-nums">7 Days</div>
+              <div className="font-mono text-2xl sm:text-3xl font-semibold text-slate-900 tabular-nums">24 Hours</div>
               <div className="text-xs sm:text-sm text-slate-600 mt-1">Full-access trial with 25 enrichment credits</div>
             </div>
             <div>
@@ -394,7 +394,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
         </section>
 
-        {/* Pricing Section with Worldwide Currency Converter & M-Pesa Pochi la Biashara */}
+        {/* Pricing Section with Worldwide Currency Converter & PayPal Live Checkout */}
         <section id="pricing" className="max-w-7xl mx-auto px-4 sm:px-6 py-16 lg:py-20">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
             <div>
@@ -402,7 +402,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 Simple pricing, built for local and global teams.
               </h2>
               <p className="text-slate-600 mt-2 text-base">
-                Start with a full 1-week trial (25 enrichment credits). Upgrade via M-Pesa Pochi la Biashara when ready.
+                Start with a full 24-hour free trial (25 enrichment credits). Upgrade seamlessly via PayPal when ready.
               </p>
             </div>
 
@@ -430,10 +430,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <div className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 flex flex-col justify-between">
               <div>
                 <div className="text-xs font-semibold text-slate-500">For Evaluation &amp; Testing</div>
-                <h3 className="font-display text-xl font-bold text-slate-900 mt-1">1-Week Free Trial</h3>
+                <h3 className="font-display text-xl font-bold text-slate-900 mt-1">24-Hour Free Trial</h3>
                 <div className="mt-4 flex items-baseline gap-2">
                   <span className="font-mono text-4xl font-bold text-slate-900 tabular-nums">$0</span>
-                  <span className="text-sm text-slate-600">for 7 days · no card needed</span>
+                  <span className="text-sm text-slate-600">for 24 hours · Google Sign-In required</span>
                 </div>
                 <ul className="mt-6 space-y-3 text-sm text-slate-700">
                   <li className="flex items-start gap-2.5">
@@ -459,7 +459,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 onClick={onStartTrial}
                 className="mt-8 w-full min-h-[46px] rounded-xl border border-slate-300 bg-white text-slate-900 text-sm font-semibold hover:bg-slate-50 transition-colors"
               >
-                Start Your 1-Week Free Trial
+                Start Your 24-Hour Free Trial
               </button>
             </div>
 
@@ -486,7 +486,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   </li>
                   <li className="flex items-start gap-2.5">
                     <Check className="w-4 h-4 text-blue-400 mt-0.5 shrink-0" />
-                    <span>M-Pesa Pochi la Biashara (0707312715) 30-day activation</span>
+                    <span>Instant PayPal checkout &amp; 30-day automatic activation</span>
                   </li>
                 </ul>
               </div>
@@ -495,7 +495,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 onClick={onStartTrial}
                 className="mt-8 w-full min-h-[46px] rounded-xl bg-blue-600 text-white text-sm font-semibold hover:bg-blue-500 transition-colors"
               >
-                Start Free Trial, Upgrade Anytime
+                Sign In with Google &amp; Upgrade with PayPal
               </button>
             </div>
           </div>
