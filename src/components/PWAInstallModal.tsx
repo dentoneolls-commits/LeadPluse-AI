@@ -42,7 +42,7 @@ export const PWAInstallModal: React.FC<PWAInstallModalProps> = ({
         <div className="flex items-center justify-between px-6 py-5 border-b border-slate-200">
           <div>
             <h3 id="pwa-modal-title" className="text-lg font-bold text-slate-900">
-              Install LeadPulse AI App
+              Install VeloLead App
             </h3>
             <p className="text-sm text-slate-600 mt-0.5">
               Launch from your home screen in standalone mode with offline access.
@@ -62,14 +62,14 @@ export const PWAInstallModal: React.FC<PWAInstallModalProps> = ({
           {isInstalled ? (
             <div className="flex items-center gap-3 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-sm">
               <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-              <span>LeadPulse AI is already installed and running as a standalone app.</span>
+              <span>VeloLead is already installed and running as a standalone app.</span>
             </div>
           ) : isInstallable ? (
             <div className="p-4 rounded-xl bg-blue-50 border border-blue-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <p className="text-sm font-semibold text-slate-900">One-Click Browser Install Ready</p>
                 <p className="text-xs text-slate-600 mt-0.5">
-                  Add LeadPulse AI directly to your device home screen or app dock.
+                  Add VeloLead directly to your device home screen or app dock.
                 </p>
               </div>
               <button
@@ -135,7 +135,7 @@ export const PWAInstallModal: React.FC<PWAInstallModalProps> = ({
             <ol className="space-y-3 text-sm text-slate-700">
               <li className="flex gap-3">
                 <span className="font-mono text-xs font-semibold text-blue-700 mt-0.5">01.</span>
-                <span>Open LeadPulse AI in <strong>Google Chrome</strong> on your Android device.</span>
+                <span>Open VeloLead in <strong>Google Chrome</strong> on your Android device.</span>
               </li>
               <li className="flex gap-3">
                 <span className="font-mono text-xs font-semibold text-blue-700 mt-0.5">02.</span>
@@ -152,7 +152,7 @@ export const PWAInstallModal: React.FC<PWAInstallModalProps> = ({
             <ol className="space-y-3 text-sm text-slate-700">
               <li className="flex gap-3">
                 <span className="font-mono text-xs font-semibold text-blue-700 mt-0.5">01.</span>
-                <span>Open LeadPulse AI in <strong>Safari</strong> on your iPhone or iPad.</span>
+                <span>Open VeloLead in <strong>Safari</strong> on your iPhone or iPad.</span>
               </li>
               <li className="flex gap-3">
                 <span className="font-mono text-xs font-semibold text-blue-700 mt-0.5">02.</span>
@@ -173,7 +173,7 @@ export const PWAInstallModal: React.FC<PWAInstallModalProps> = ({
             <ol className="space-y-3 text-sm text-slate-700">
               <li className="flex gap-3">
                 <span className="font-mono text-xs font-semibold text-blue-700 mt-0.5">01.</span>
-                <span>Open LeadPulse AI in <strong>Chrome</strong>, <strong>Edge</strong>, or <strong>Brave</strong> on Windows, macOS, or Linux.</span>
+                <span>Open VeloLead in <strong>Chrome</strong>, <strong>Edge</strong>, or <strong>Brave</strong> on Windows, macOS, or Linux.</span>
               </li>
               <li className="flex gap-3">
                 <span className="font-mono text-xs font-semibold text-blue-700 mt-0.5">02.</span>
@@ -181,7 +181,7 @@ export const PWAInstallModal: React.FC<PWAInstallModalProps> = ({
               </li>
               <li className="flex gap-3">
                 <span className="font-mono text-xs font-semibold text-blue-700 mt-0.5">03.</span>
-                <span>Click <strong>Install</strong> to launch LeadPulse AI in its own standalone desktop window.</span>
+                <span>Click <strong>Install</strong> to launch VeloLead in its own standalone desktop window.</span>
               </li>
             </ol>
           )}

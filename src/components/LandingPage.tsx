@@ -38,7 +38,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             href="#top"
             className="font-display text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0"
           >
-            LeadPulse AI
+            VeloLead
           </a>
 
           <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600">
@@ -83,7 +83,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <div className="flex items-center gap-2.5">
                 <Smartphone className="w-4 h-4 text-blue-400 shrink-0" />
                 <span>
-                  Install <strong>LeadPulse AI</strong> on Android, iPhone, or Desktop for instant home-screen access.
+                  Install <strong>VeloLead</strong> on Android, iPhone, or Desktop for instant home-screen access.
                 </span>
               </div>
               <div className="flex items-center gap-2">
@@ -150,7 +150,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </div>
 
               <div className="text-xs text-slate-500 flex flex-wrap items-center gap-x-4 gap-y-1">
-                <span>24-hour free trial with Google Sign-In</span>
+                <span>24-hour free trial · Instant access</span>
                 <span aria-hidden="true">·</span>
                 <span>25 lead enrichment credits</span>
                 <span aria-hidden="true">·</span>
@@ -357,7 +357,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <div className="grid md:grid-cols-2 gap-6">
               <blockquote className="rounded-2xl border border-slate-200 bg-[#FAFAFA] p-6 sm:p-8 flex flex-col justify-between gap-6">
                 <p className="text-sm sm:text-base text-slate-700 leading-relaxed">
-                  &ldquo;Before LeadPulse AI, our SDRs spent two hours each morning researching clinics and rewriting cold intros. After loading our dental marketing case study into the Offer Profile, we cut prep time by 75% and booked 14 discovery calls in 30 days.&rdquo;
+                  &ldquo;Before VeloLead, our SDRs spent two hours each morning researching clinics and rewriting cold intros. After loading our dental marketing case study into the Offer Profile, we cut prep time by 75% and booked 14 discovery calls in 30 days.&rdquo;
                 </p>
                 <footer className="flex items-center gap-4 pt-4 border-t border-slate-200">
                   <img
@@ -433,7 +433,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <h3 className="font-display text-xl font-bold text-slate-900 mt-1">24-Hour Free Trial</h3>
                 <div className="mt-4 flex items-baseline gap-2">
                   <span className="font-mono text-4xl font-bold text-slate-900 tabular-nums">$0</span>
-                  <span className="text-sm text-slate-600">for 24 hours · Google Sign-In required</span>
+                  <span className="text-sm text-slate-600">for 24 hours · Instant email signup</span>
                 </div>
                 <ul className="mt-6 space-y-3 text-sm text-slate-700">
                   <li className="flex items-start gap-2.5">
@@ -466,7 +466,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <div className="rounded-2xl border border-slate-900 bg-slate-900 text-white p-6 sm:p-8 flex flex-col justify-between">
               <div>
                 <div className="text-xs font-medium text-blue-300">For Scaling Sales Teams &amp; Agencies</div>
-                <h3 className="font-display text-xl font-bold text-white mt-1">LeadPulse Pro Plan</h3>
+                <h3 className="font-display text-xl font-bold text-white mt-1">VeloLead Pro Plan</h3>
                 <div className="mt-4 flex items-baseline gap-3 flex-wrap">
                   <span className="font-mono text-4xl font-bold text-white tabular-nums">{priceInfo.formatted}</span>
                   <span className="text-sm text-slate-300">/ month · {priceInfo.note}</span>
@@ -495,7 +495,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 onClick={onStartTrial}
                 className="mt-8 w-full min-h-[46px] rounded-xl bg-blue-600 text-white text-sm font-semibold hover:bg-blue-500 transition-colors"
               >
-                Sign In with Google &amp; Upgrade with PayPal
+                Start Free Trial &amp; Upgrade with PayPal
               </button>
             </div>
           </div>
@@ -505,10 +505,18 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       {/* Quiet Footer */}
       <footer className="border-t border-slate-200 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-slate-500">
-          <div className="flex items-center gap-3">
-            <span className="font-display font-bold text-sm text-slate-900">LeadPulse AI</span>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="font-display font-bold text-sm text-slate-900">VeloLead</span>
             <span aria-hidden="true">·</span>
-            <span>B2B Cold Outreach &amp; Lead Enrichment</span>
+            <span>&copy; {new Date().getFullYear()} VeloLead</span>
+            <span aria-hidden="true">·</span>
+            <a href="https://velolead.com" className="hover:text-slate-900">
+              velolead.com
+            </a>
+            <span aria-hidden="true">·</span>
+            <a href="mailto:support@velolead.com" className="hover:text-slate-900">
+              support@velolead.com
+            </a>
           </div>
           <div className="flex flex-wrap items-center gap-5">
             <a href="#capabilities" className="hover:text-slate-900">Capabilities</a>

@@ -1,8 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { addDoc, collection, doc, updateDoc } from 'firebase/firestore';
-import { initFirebaseServices, handleFirestoreError, OperationType } from '../firebase';
 import { getPayPalCheckoutAmount, PRO_PRICE_USD } from '../utils/currency';
-import type { UserProfile } from '../types';
+import { recordPayPalPayment } from '../utils/veloLeadStore';
+import type { PaymentSubmission, UserProfile } from '../types';
 
 export const PAYPAL_LIVE_CLIENT_ID =
   import.meta.env.VITE_PAYPAL_CLIENT_ID ||
@@ -61,13 +60,13 @@ declare global {
 interface PayPalCheckoutButtonProps {
   userProfile: UserProfile;
   currencyCode: string;
-  onSuccess?: () => void;
+  onPaymentSuccess?: (payment: PaymentSubmission, updatedProfile: UserProfile) => void;
 }
 
 function loadPayPalSdk(clientId: string, currency: string): Promise<PayPalNamespace> {
   return new Promise((resolve, reject) => {
     const existingScript = document.querySelector<HTMLScriptElement>(
-      'script[data-leadpulse-paypal-sdk="true"]'
+      'script[data-velolead-paypal-sdk="true"]'
     );
 
     if (
@@ -92,7 +91,7 @@ function loadPayPalSdk(clientId: string, currency: string): Promise<PayPalNamesp
       currency
     )}&intent=capture&components=buttons,funding-eligibility&enable-funding=card&disable-funding=paylater,venmo`;
     script.async = true;
-    script.dataset.leadpulsePaypalSdk = 'true';
+    script.dataset.veloleadPaypalSdk = 'true';
     script.dataset.currency = currency;
     script.dataset.clientId = clientId;
 
@@ -113,14 +112,14 @@ function loadPayPalSdk(clientId: string, currency: string): Promise<PayPalNamesp
 export const PayPalCheckoutButton: React.FC<PayPalCheckoutButtonProps> = ({
   userProfile,
   currencyCode,
-  onSuccess,
+  onPaymentSuccess,
 }) => {
   const paypalContainerRef = useRef<HTMLDivElement | null>(null);
   const cardContainerRef = useRef<HTMLDivElement | null>(null);
   const userProfileRef = useRef(userProfile);
-  const onSuccessRef = useRef(onSuccess);
+  const onPaymentSuccessRef = useRef(onPaymentSuccess);
   userProfileRef.current = userProfile;
-  onSuccessRef.current = onSuccess;
+  onPaymentSuccessRef.current = onPaymentSuccess;
 
   const [configState, setConfigState] = useState<{
     ready: boolean;
@@ -193,7 +192,7 @@ export const PayPalCheckoutButton: React.FC<PayPalCheckoutButtonProps> = ({
         intent: 'CAPTURE',
         purchase_units: [
           {
-            description: 'LeadPulse AI Pro Plan (30-Day Subscription)',
+            description: 'VeloLead Pro Plan - $99/mo',
             amount: {
               currency_code: checkout.currency,
               value: checkout.value,
@@ -234,45 +233,30 @@ export const PayPalCheckoutButton: React.FC<PayPalCheckoutButtonProps> = ({
           );
         }
 
-        const { db } = initFirebaseServices();
-        if (!db) {
-          throw new Error('Firebase Firestore is not connected.');
-        }
-
         const profile = userProfileRef.current;
         const now = new Date();
-        const expiresAt = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
         const capturedUnit = captureResult.purchase_units?.[0]?.amount;
 
-        try {
-          await addDoc(collection(db, 'payments'), {
-            uid: profile.uid,
-            userEmail: profile.email,
-            appName: 'LeadPulse AI',
-            provider: 'paypal',
-            paypalOrderId: captureResult.id || data.orderID,
-            payerEmail: captureResult.payer?.email_address || profile.email,
-            amount: Number(capturedUnit?.value || checkout.numericAmount),
-            currency: capturedUnit?.currency_code || checkout.currency,
-            amountUSD: PRO_PRICE_USD,
-            status: 'completed',
-            createdAt: now.toISOString(),
-          });
-
-          await updateDoc(doc(db, 'users', profile.uid), {
-            subscription_status: 'active',
-            subscription_expires_at: expiresAt.toISOString(),
-            credits_remaining: 1000,
-            trial_blocked_reason: null,
-          });
-        } catch (fsErr) {
-          throw handleFirestoreError(fsErr, OperationType.WRITE, 'payments');
-        }
+        const { payment, updatedProfile } = await recordPayPalPayment(profile, {
+          uid: profile.uid,
+          userEmail: profile.email,
+          appName: 'VeloLead',
+          provider: 'paypal',
+          paypalOrderId: captureResult.id || data.orderID,
+          payerEmail: captureResult.payer?.email_address || profile.email,
+          amount: Number(capturedUnit?.value || checkout.numericAmount),
+          currency: capturedUnit?.currency_code || checkout.currency,
+          amountUSD: PRO_PRICE_USD,
+          status: 'completed',
+          createdAt: now.toISOString(),
+        });
 
         setSuccessMsg(
-          'Payment confirmed! Your LeadPulse Pro Plan is now unlocked for 30 days.'
+          'Payment confirmed! Your VeloLead Pro Plan is now unlocked for 30 days.'
         );
-        if (onSuccessRef.current) onSuccessRef.current();
+        if (onPaymentSuccessRef.current) {
+          onPaymentSuccessRef.current(payment, updatedProfile);
+        }
       } catch (err: unknown) {
         setError(
           err instanceof Error ? err.message : 'Failed to finalize PayPal payment.'
@@ -295,7 +279,6 @@ export const PayPalCheckoutButton: React.FC<PayPalCheckoutButtonProps> = ({
         const hasFundingConstants = Boolean(paypal.FUNDING?.PAYPAL && paypal.FUNDING?.CARD);
 
         if (hasFundingConstants && paypal.FUNDING) {
-          // 1. Standard PayPal button
           if (paypalContainerRef.current) {
             const ppBtn = paypal.Buttons({
               fundingSource: paypal.FUNDING.PAYPAL,
@@ -319,7 +302,6 @@ export const PayPalCheckoutButton: React.FC<PayPalCheckoutButtonProps> = ({
             }
           }
 
-          // 2. Debit or Credit Card guest checkout button
           if (!cancelled && cardContainerRef.current) {
             try {
               const cardBtn = paypal.Buttons({
@@ -351,7 +333,6 @@ export const PayPalCheckoutButton: React.FC<PayPalCheckoutButtonProps> = ({
             }
           }
         } else if (paypalContainerRef.current) {
-          // Fallback: unified vertical layout renders PayPal + Debit/Credit Card automatically
           const stackBtn = paypal.Buttons({
             style: {
               layout: 'vertical',
@@ -410,7 +391,7 @@ export const PayPalCheckoutButton: React.FC<PayPalCheckoutButtonProps> = ({
 
       {processingCapture && (
         <div className="rounded-xl bg-blue-50 border border-blue-200 px-4 py-3 text-xs font-semibold text-blue-900">
-          Confirming payment and unlocking Pro Plan...
+          Confirming payment and unlocking VeloLead Pro Plan...
         </div>
       )}
 

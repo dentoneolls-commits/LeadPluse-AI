@@ -3,26 +3,18 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import React, { useEffect, useState } from 'react';
-import { onAuthStateChanged, type User } from 'firebase/auth';
+import { supabase } from './supabase';
 import {
-  collection,
-  doc,
-  onSnapshot,
-  query,
-  where,
-} from 'firebase/firestore';
-import {
-  initFirebaseServices,
-  handleFirestoreError,
-  OperationType,
-} from './firebase';
-import { provisionTrialWithAbuseCheck } from './utils/trialGuard';
+  clearLocalTrialSession,
+  getSavedLocalTrialSession,
+  provisionSupabaseUserProfile,
+} from './utils/trialGuard';
+import { loadSeoSettings, loadWorkspaceData } from './utils/veloLeadStore';
 import { usePWAInstall } from './hooks/usePWAInstall';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { LandingPage } from './components/LandingPage';
 import { Dashboard } from './components/Dashboard';
 import { AuthModal } from './components/AuthModal';
-import { FirebaseConfigModal } from './components/FirebaseConfigModal';
 import { PWAInstallModal } from './components/PWAInstallModal';
 import type {
   EnrichedLead,
@@ -33,35 +25,35 @@ import type {
 } from './types';
 
 export default function App() {
-  const [firebaseTick, setFirebaseTick] = useState(0);
   const [authReady, setAuthReady] = useState(false);
-  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [offerProfile, setOfferProfile] = useState<OfferProfile | null>(null);
   const [leads, setLeads] = useState<EnrichedLead[]>([]);
   const [userPayments, setUserPayments] = useState<PaymentSubmission[]>([]);
   const [seoSettings, setSeoSettings] = useState<SeoSettings>({
     googleSiteVerification: 'ZUUd5e-XCyNfSoGddmdyZ2jhKIJxr1fKt9aVWX_qN9k',
-    canonicalDomain: '',
+    canonicalDomain: 'https://velolead.com',
   });
 
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'signup' | 'login'>('signup');
-  const [firebaseModalOpen, setFirebaseModalOpen] = useState(false);
   const [pwaModalOpen, setPwaModalOpen] = useState(false);
 
   const { isInstallable, isInstalled, install } = usePWAInstall();
   const isOnline = useOnlineStatus();
 
-  // Keep canonical link aligned to live origin on client
   useEffect(() => {
     const canonical = document.querySelector('link[rel="canonical"]');
     if (canonical && typeof window !== 'undefined') {
-      canonical.setAttribute('href', window.location.origin + window.location.pathname);
+      canonical.setAttribute(
+        'href',
+        seoSettings.canonicalDomain
+          ? `${seoSettings.canonicalDomain.replace(/\/+$/, '')}${window.location.pathname}`
+          : window.location.origin + window.location.pathname
+      );
     }
-  }, []);
+  }, [seoSettings.canonicalDomain]);
 
-  // Dynamically update Google Search Console verification tag when settings/seo updates
   useEffect(() => {
     const code = seoSettings.googleSiteVerification?.trim();
     if (!code) return;
@@ -74,134 +66,83 @@ export default function App() {
     meta.setAttribute('content', code);
   }, [seoSettings.googleSiteVerification]);
 
-  // Listen to Firebase Auth & SEO settings
+  // Restore Supabase session or local browser trial session cleanly on load
   useEffect(() => {
-    const { auth, db, configured } = initFirebaseServices();
-    if (!configured || !auth || !db) {
-      setAuthReady(true);
-      setFirebaseUser(null);
-      setUserProfile(null);
-      return;
-    }
+    let active = true;
 
-    const unsubSeo = onSnapshot(
-      doc(db, 'settings', 'seo'),
-      (snap) => {
-        if (snap.exists()) {
-          const data = snap.data() as SeoSettings;
-          setSeoSettings({
-            googleSiteVerification:
-              data.googleSiteVerification || 'ZUUd5e-XCyNfSoGddmdyZ2jhKIJxr1fKt9aVWX_qN9k',
-            canonicalDomain: data.canonicalDomain || '',
-            updatedAt: data.updatedAt,
-          });
-        }
-      },
-      () => {
-        // Ignore silent read restrictions if rules block unauthenticated reads
-      }
-    );
-
-    const unsubAuth = onAuthStateChanged(auth, async (user) => {
-      setFirebaseUser(user);
-      setAuthReady(true);
-      if (!user) {
-        setUserProfile(null);
-        setOfferProfile(null);
-        setLeads([]);
-        setUserPayments([]);
-      }
+    loadSeoSettings().then((loadedSeo) => {
+      if (active) setSeoSettings(loadedSeo);
     });
 
-    return () => {
-      unsubSeo();
-      unsubAuth();
-    };
-  }, [firebaseTick]);
+    supabase.auth.getSession().then(async ({ data }) => {
+      if (!active) return;
+      const user = data.session?.user ?? null;
+      if (user) {
+        const profile = await provisionSupabaseUserProfile(user);
+        if (active) setUserProfile(profile);
+      } else {
+        const localTrial = getSavedLocalTrialSession();
+        if (active && localTrial) {
+          setUserProfile(localTrial);
+        }
+      }
+      if (active) setAuthReady(true);
+    });
 
-  // Sync user document, offer profile, leads, and user payments in real time
+    const { data: authListener } = supabase.auth.onAuthStateChange(
+      async (event, session) => {
+        if (!active) return;
+        const user = session?.user ?? null;
+        if (user) {
+          const profile = await provisionSupabaseUserProfile(user);
+          if (active) setUserProfile(profile);
+        } else if (event === 'SIGNED_OUT') {
+          setUserProfile(null);
+          setOfferProfile(null);
+          setLeads([]);
+          setUserPayments([]);
+        }
+        if (active) setAuthReady(true);
+      }
+    );
+
+    return () => {
+      active = false;
+      authListener.subscription.unsubscribe();
+    };
+  }, []);
+
+  // Load workspace CRM leads, offer profile, and payments whenever userProfile changes
   useEffect(() => {
-    const { db } = initFirebaseServices();
-    if (!db || !firebaseUser) return;
-
-    const uid = firebaseUser.uid;
-
-    const unsubUser = onSnapshot(
-      doc(db, 'users', uid),
-      async (snap) => {
-        if (snap.exists()) {
-          setUserProfile(snap.data() as UserProfile);
-        } else {
-          try {
-            const provisioned = await provisionTrialWithAbuseCheck(db, firebaseUser);
-            setUserProfile(provisioned);
-          } catch {
-            // handled inside provisionTrialWithAbuseCheck
-          }
-        }
-      },
-      (err) => {
-        handleFirestoreError(err, OperationType.GET, `users/${uid}`);
-      }
-    );
-
-    const unsubOffer = onSnapshot(
-      doc(db, 'offer_profiles', uid),
-      (snap) => {
-        if (snap.exists()) {
-          setOfferProfile(snap.data() as OfferProfile);
-        }
-      },
-      (err) => {
-        handleFirestoreError(err, OperationType.GET, `offer_profiles/${uid}`);
-      }
-    );
-
-    const leadsQuery = query(
-      collection(db, 'enriched_leads'),
-      where('uid', '==', uid)
-    );
-    const unsubLeads = onSnapshot(
-      leadsQuery,
-      (snap) => {
-        const items = snap.docs.map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<EnrichedLead, 'id'>),
-        }));
-        items.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
-        setLeads(items);
-      },
-      (err) => {
-        handleFirestoreError(err, OperationType.LIST, 'enriched_leads');
-      }
-    );
-
-    const paymentsQuery = query(
-      collection(db, 'payments'),
-      where('uid', '==', uid)
-    );
-    const unsubPayments = onSnapshot(
-      paymentsQuery,
-      (snap) => {
-        const items = snap.docs.map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<PaymentSubmission, 'id'>),
-        }));
-        items.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
-        setUserPayments(items);
-      },
-      (err) => {
-        handleFirestoreError(err, OperationType.LIST, 'payments');
-      }
-    );
-
+    if (!userProfile?.uid) return;
+    let active = true;
+    loadWorkspaceData(
+      userProfile.uid,
+      userProfile.businessName,
+      userProfile.authMode
+    ).then((data) => {
+      if (!active) return;
+      setLeads(data.leads);
+      setOfferProfile(data.offerProfile);
+      setUserPayments(data.payments);
+    });
     return () => {
-      unsubUser();
-      unsubOffer();
-      unsubLeads();
-      unsubPayments();
+      active = false;
     };
-  }, [firebaseUser, firebaseTick]);
+  }, [userProfile?.uid]);
+
+  const handleLogout = async () => {
+    try {
+      await supabase.auth.signOut();
+    } catch {
+      // ignore signOut errors on local trial sessions
+    }
+    clearLocalTrialSession();
+    setUserProfile(null);
+    setOfferProfile(null);
+    setLeads([]);
+    setUserPayments([]);
+  };
 
   return (
     <>
@@ -211,7 +152,7 @@ export default function App() {
         </div>
       )}
 
-      {firebaseUser && userProfile ? (
+      {userProfile ? (
         <Dashboard
           userProfile={userProfile}
           leads={leads}
@@ -220,7 +161,12 @@ export default function App() {
           seoSettings={seoSettings}
           isInstalled={isInstalled}
           onOpenInstallModal={() => setPwaModalOpen(true)}
-          onOpenFirebaseConfig={() => setFirebaseModalOpen(true)}
+          onProfileChange={setUserProfile}
+          onLeadsChange={setLeads}
+          onOfferProfileChange={setOfferProfile}
+          onPaymentsChange={setUserPayments}
+          onSeoUpdated={setSeoSettings}
+          onLogout={handleLogout}
         />
       ) : (
         <LandingPage
@@ -242,15 +188,9 @@ export default function App() {
           open={authModalOpen}
           initialMode={authMode}
           onClose={() => setAuthModalOpen(false)}
-          onOpenFirebaseConfig={() => setFirebaseModalOpen(true)}
+          onSessionReady={(profile) => setUserProfile(profile)}
         />
       )}
-
-      <FirebaseConfigModal
-        open={firebaseModalOpen}
-        onClose={() => setFirebaseModalOpen(false)}
-        onConfigured={() => setFirebaseTick((t) => t + 1)}
-      />
 
       <PWAInstallModal
         open={pwaModalOpen}

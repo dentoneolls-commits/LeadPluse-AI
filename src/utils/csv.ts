@@ -65,7 +65,7 @@ export function exportLeadsToCsv(leads: EnrichedLead[]) {
   const link = document.createElement('a');
   const dateStamp = new Date().toISOString().slice(0, 10);
   link.href = url;
-  link.download = `leadpulse-crm-export-${dateStamp}.csv`;
+  link.download = `velolead-crm-export-${dateStamp}.csv`;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);

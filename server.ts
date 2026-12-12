@@ -104,7 +104,7 @@ async function safeFetchWebsiteSnippet(rawInput: string): Promise<{ url: string;
         redirect: 'manual',
         signal: controller.signal,
         headers: {
-          'User-Agent': 'LeadPulseAI-Enricher/1.0',
+          'User-Agent': 'VeloLead-Enricher/1.0',
           Accept: 'text/html,application/xhtml+xml',
         },
       });
@@ -145,7 +145,7 @@ async function startServer() {
   app.use(express.json({ limit: '1mb' }));
 
   app.get('/api/health', (_req: Request, res: Response) => {
-    res.json({ ok: true, service: 'leadpulse-ai' });
+    res.json({ ok: true, service: 'velolead' });
   });
 
   app.post('/api/leads/find', async (req: Request, res: Response) => {
@@ -454,7 +454,7 @@ async function startServer() {
           intent: 'CAPTURE',
           purchase_units: [
             {
-              description: 'LeadPulse AI Pro Plan (30-Day Subscription)',
+              description: 'VeloLead Pro Plan - $99/mo',
               amount: {
                 currency_code: safeCurrency,
                 value,
@@ -535,7 +535,7 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`LeadPulse AI server listening on http://0.0.0.0:${PORT}`);
+    console.log(`VeloLead server listening on http://0.0.0.0:${PORT}`);
   });
 }
 

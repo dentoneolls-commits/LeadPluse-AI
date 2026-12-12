@@ -7,9 +7,14 @@ import type { PaymentSubmission, UserProfile } from '../types';
 interface BillingViewProps {
   userProfile: UserProfile;
   userPayments: PaymentSubmission[];
+  onPaymentSuccess?: (payment: PaymentSubmission, updatedProfile: UserProfile) => void;
 }
 
-export const BillingView: React.FC<BillingViewProps> = ({ userProfile, userPayments }) => {
+export const BillingView: React.FC<BillingViewProps> = ({
+  userProfile,
+  userPayments,
+  onPaymentSuccess,
+}) => {
   const [currency, setCurrency] = useState('USD');
   const priceInfo = formatProPrice(currency);
   const isProActive =
@@ -22,7 +27,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ userProfile, userPayme
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="font-display text-2xl font-bold text-slate-900">
-            LeadPulse Pro Plan &amp; PayPal Billing
+            VeloLead Pro Plan &amp; PayPal Billing
           </h2>
           <p className="text-sm text-slate-600 mt-1">
             Unlock unlimited lead enrichment, company intelligence, and multi-channel AI pitch generation for 30 days.
@@ -50,11 +55,10 @@ export const BillingView: React.FC<BillingViewProps> = ({ userProfile, userPayme
       </div>
 
       <div className="grid lg:grid-cols-12 gap-6">
-        {/* Left: Plan Details */}
         <div className="lg:col-span-6 space-y-6">
           <div className="rounded-2xl border border-slate-900 bg-slate-900 text-white p-6 space-y-4">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-blue-300">LeadPulse Pro Plan</span>
+              <span className="text-xs font-semibold text-blue-300">VeloLead Pro Plan</span>
               <span className="font-mono text-xs text-slate-300">
                 Status: {userProfile.subscription_status.toUpperCase()}
               </span>
@@ -79,14 +83,13 @@ export const BillingView: React.FC<BillingViewProps> = ({ userProfile, userPayme
           )}
         </div>
 
-        {/* Right: Real Live PayPal Checkout */}
         <div className="lg:col-span-6 rounded-2xl border border-slate-200 bg-white p-6 space-y-5">
           <div>
             <h3 className="font-display text-lg font-bold text-slate-900">
               Pay Securely with PayPal
             </h3>
             <p className="text-xs text-slate-600 mt-1">
-              Complete checkout with PayPal or debit/credit card. Your Pro Plan activates automatically as soon as payment succeeds.
+              Complete checkout with PayPal or debit/credit card. Your VeloLead Pro Plan activates automatically as soon as payment succeeds.
             </p>
           </div>
 
@@ -94,7 +97,7 @@ export const BillingView: React.FC<BillingViewProps> = ({ userProfile, userPayme
             <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-4 flex items-start gap-3 text-sm text-emerald-900">
               <CheckCircle2 className="w-5 h-5 text-emerald-600 mt-0.5 shrink-0" />
               <div>
-                <div className="font-bold">Pro Plan Active</div>
+                <div className="font-bold">VeloLead Pro Plan Active</div>
                 <p className="text-xs mt-0.5">
                   All paid features are unlocked
                   {userProfile.subscription_expires_at
@@ -104,15 +107,18 @@ export const BillingView: React.FC<BillingViewProps> = ({ userProfile, userPayme
               </div>
             </div>
           ) : (
-            <PayPalCheckoutButton userProfile={userProfile} currencyCode={currency} />
+            <PayPalCheckoutButton
+              userProfile={userProfile}
+              currencyCode={currency}
+              onPaymentSuccess={onPaymentSuccess}
+            />
           )}
 
           <div className="flex items-center gap-2 text-xs text-slate-500 pt-2 border-t border-slate-100">
             <ShieldCheck className="w-4 h-4 text-slate-400 shrink-0" />
-            <span>Processed securely via Live PayPal Checkout · Instant Firestore unlock</span>
+            <span>Processed securely via Live PayPal Checkout · Instant VeloLead Pro unlock</span>
           </div>
 
-          {/* Payment History */}
           {userPayments.length > 0 && (
             <div className="pt-4 border-t border-slate-200">
               <h4 className="text-xs font-semibold text-slate-700 mb-3">Your PayPal Transactions</h4>

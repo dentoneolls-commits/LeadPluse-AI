@@ -17,10 +17,14 @@ import {
   Lock,
   Mail,
 } from 'lucide-react';
-import { addDoc, collection, deleteDoc, doc, setDoc, updateDoc } from 'firebase/firestore';
-import { signOut } from 'firebase/auth';
-import { initFirebaseServices, handleFirestoreError, OperationType } from '../firebase';
 import { exportLeadsToCsv } from '../utils/csv';
+import {
+  deleteLeadRecord,
+  saveLeadRecord,
+  saveOfferProfileRecord,
+  updateLeadRecord,
+  updateProfileCreditsOrStatus,
+} from '../utils/veloLeadStore';
 import { PitchStudioDrawer } from './PitchStudioDrawer';
 import { BillingView } from './BillingView';
 import { AdminPanelView } from './AdminPanelView';
@@ -44,7 +48,12 @@ interface DashboardProps {
   seoSettings: SeoSettings;
   isInstalled: boolean;
   onOpenInstallModal: () => void;
-  onOpenFirebaseConfig: () => void;
+  onProfileChange: (next: UserProfile) => void;
+  onLeadsChange: (next: EnrichedLead[]) => void;
+  onOfferProfileChange: (next: OfferProfile) => void;
+  onPaymentsChange: (next: PaymentSubmission[]) => void;
+  onSeoUpdated: (next: SeoSettings) => void;
+  onLogout: () => Promise<void>;
 }
 
 const INDUSTRY_PRESETS = ['Dentists', 'SaaS Founders', 'Real Estate Agencies', 'Roofers'];
@@ -75,7 +84,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
   seoSettings,
   isInstalled,
   onOpenInstallModal,
-  onOpenFirebaseConfig,
+  onProfileChange,
+  onLeadsChange,
+  onOfferProfileChange,
+  onPaymentsChange,
+  onSeoUpdated,
+  onLogout,
 }) => {
   const [activeTab, setActiveTab] = useState<DashboardTab>('finder');
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
@@ -144,24 +158,16 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const selectedLead = leads.find((l) => l.id === selectedLeadId) || null;
 
   const handleLogout = async () => {
-    const { auth } = initFirebaseServices();
-    if (auth) {
-      await signOut(auth);
-    }
+    await onLogout();
   };
 
   const deductTrialCredits = async (amount: number) => {
     if (isProActive) return;
-    const { db } = initFirebaseServices();
-    if (!db) return;
     const nextCredits = Math.max(0, (userProfile.credits_remaining ?? 0) - amount);
-    try {
-      await updateDoc(doc(db, 'users', userProfile.uid), {
-        credits_remaining: nextCredits,
-      });
-    } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `users/${userProfile.uid}`);
-    }
+    const updated = await updateProfileCreditsOrStatus(userProfile, {
+      credits_remaining: nextCredits,
+    });
+    onProfileChange(updated);
   };
 
   const handleFindLeads = async (e: React.FormEvent) => {
@@ -227,11 +233,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
   };
 
   const saveLeadToCrm = async (candidate: FinderCandidate, openPitchesAfter = false) => {
-    const { db } = initFirebaseServices();
-    if (!db) return;
     const nowIso = new Date().toISOString();
-    try {
-      const docRef = await addDoc(collection(db, 'enriched_leads'), {
+    const saved = await saveLeadRecord(
+      userProfile.uid,
+      {
         uid: userProfile.uid,
         companyName: candidate.companyName,
         website: candidate.website || '',
@@ -251,85 +256,71 @@ export const Dashboard: React.FC<DashboardProps> = ({
         notes: '',
         createdAt: nowIso,
         updatedAt: nowIso,
-      });
-      setSavedNames((prev) => ({ ...prev, [`${candidate.companyName}-${candidate.contactName}`]: true }));
-      if (openPitchesAfter) {
-        setSelectedLeadId(docRef.id);
-      }
-    } catch (err) {
-      handleFirestoreError(err, OperationType.CREATE, 'enriched_leads');
+      },
+      userProfile.authMode
+    );
+    onLeadsChange([saved, ...leads]);
+    setSavedNames((prev) => ({ ...prev, [`${candidate.companyName}-${candidate.contactName}`]: true }));
+    if (openPitchesAfter) {
+      setSelectedLeadId(saved.id);
     }
   };
 
   const handleSavePitches = async (leadId: string, pitches: OutreachPitches) => {
-    const { db } = initFirebaseServices();
-    if (!db) return;
-    try {
-      await updateDoc(doc(db, 'enriched_leads', leadId), {
-        pitches,
-        updatedAt: new Date().toISOString(),
-      });
-    } catch (err) {
-      throw handleFirestoreError(err, OperationType.UPDATE, `enriched_leads/${leadId}`);
-    }
+    const nextLeads = await updateLeadRecord(
+      userProfile.uid,
+      leadId,
+      { pitches, updatedAt: new Date().toISOString() },
+      userProfile.authMode
+    );
+    onLeadsChange(nextLeads);
   };
 
   const handleUpdateLeadStatus = async (leadId: string, status: LeadStatus) => {
-    const { db } = initFirebaseServices();
-    if (!db) return;
-    try {
-      await updateDoc(doc(db, 'enriched_leads', leadId), {
-        status,
-        updatedAt: new Date().toISOString(),
-      });
-    } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `enriched_leads/${leadId}`);
-    }
+    const nextLeads = await updateLeadRecord(
+      userProfile.uid,
+      leadId,
+      { status, updatedAt: new Date().toISOString() },
+      userProfile.authMode
+    );
+    onLeadsChange(nextLeads);
   };
 
   const handleSaveNotes = async (leadId: string) => {
-    const { db } = initFirebaseServices();
-    if (!db) return;
-    try {
-      await updateDoc(doc(db, 'enriched_leads', leadId), {
-        notes: notesDraft,
-        updatedAt: new Date().toISOString(),
-      });
-      setEditingNotesId(null);
-    } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `enriched_leads/${leadId}`);
-    }
+    const nextLeads = await updateLeadRecord(
+      userProfile.uid,
+      leadId,
+      { notes: notesDraft, updatedAt: new Date().toISOString() },
+      userProfile.authMode
+    );
+    onLeadsChange(nextLeads);
+    setEditingNotesId(null);
   };
 
   const handleDeleteLead = async (leadId: string) => {
-    const { db } = initFirebaseServices();
-    if (!db) return;
-    try {
-      await deleteDoc(doc(db, 'enriched_leads', leadId));
-    } catch (err) {
-      handleFirestoreError(err, OperationType.DELETE, `enriched_leads/${leadId}`);
-    }
+    const nextLeads = await deleteLeadRecord(userProfile.uid, leadId, userProfile.authMode);
+    onLeadsChange(nextLeads);
   };
 
   const handleSaveOfferProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    const { db } = initFirebaseServices();
-    if (!db) return;
     setSavingOffer(true);
     setOfferSavedMsg('');
     try {
-      await setDoc(doc(db, 'offer_profiles', userProfile.uid), {
-        uid: userProfile.uid,
-        companyName: offerCompany.trim(),
-        offerDescription: offerDesc.trim(),
-        targetResult: offerTargetResult.trim(),
-        caseStudyProof: offerCaseStudy.trim(),
-        bookingLink: offerBookingLink.trim(),
-        updatedAt: new Date().toISOString(),
-      });
+      const savedOffer = await saveOfferProfileRecord(
+        {
+          uid: userProfile.uid,
+          companyName: offerCompany.trim(),
+          offerDescription: offerDesc.trim(),
+          targetResult: offerTargetResult.trim(),
+          caseStudyProof: offerCaseStudy.trim(),
+          bookingLink: offerBookingLink.trim(),
+          updatedAt: new Date().toISOString(),
+        },
+        userProfile.authMode
+      );
+      onOfferProfileChange(savedOffer);
       setOfferSavedMsg('Offer profile saved. All future AI pitches will use this positioning.');
-    } catch (err) {
-      handleFirestoreError(err, OperationType.WRITE, `offer_profiles/${userProfile.uid}`);
     } finally {
       setSavingOffer(false);
     }
@@ -364,7 +355,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
       <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 bg-white border-r border-slate-200 z-20">
         <div className="h-16 px-6 flex items-center border-b border-slate-200">
           <span className="font-display text-lg font-bold tracking-tight text-slate-900">
-            LeadPulse AI
+            VeloLead
           </span>
         </div>
 
@@ -423,7 +414,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
         <header className="sticky top-0 z-20 h-14 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <span className="lg:hidden font-display font-bold text-base text-slate-900 whitespace-nowrap">
-              LeadPulse AI
+              VeloLead
             </span>
             <span className="hidden lg:inline text-sm font-semibold text-slate-900 truncate">
               {navItems.find((n) => n.id === activeTab)?.label}
@@ -524,7 +515,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     <div>
                       <h3 className="font-bold text-sm text-red-900">Lead Search Locked</h3>
                       <p className="text-xs text-red-800 mt-0.5">
-                        Upgrade to LeadPulse Pro ($99 per month via PayPal) to unlock unlimited prospect searches.
+                        Upgrade to VeloLead Pro ($99 per month via PayPal) to unlock unlimited prospect searches.
                       </p>
                     </div>
                   </div>
@@ -857,7 +848,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     Outreach CRM Pipeline
                   </h1>
                   <p className="text-sm text-slate-600 mt-1">
-                    Synced in real time with Firestore. Manage statuses, edit notes, open AI pitch sequences, or export CSV.
+                    Manage statuses, edit notes, open AI pitch sequences, or export CSV from your VeloLead workspace.
                   </p>
                 </div>
 
@@ -1181,14 +1172,22 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
           {/* 5. BILLING & PAYPAL */}
           {activeTab === 'billing' && (
-            <BillingView userProfile={userProfile} userPayments={userPayments} />
+            <BillingView
+              userProfile={userProfile}
+              userPayments={userPayments}
+              onPaymentSuccess={(payment, updatedProfile) => {
+                onPaymentsChange([payment, ...userPayments]);
+                onProfileChange(updatedProfile);
+              }}
+            />
           )}
 
           {/* 6. ADMIN & SEO */}
           {activeTab === 'admin' && isAdmin && (
             <AdminPanelView
               seoSettings={seoSettings}
-              onOpenFirebaseConfig={onOpenFirebaseConfig}
+              userPayments={userPayments}
+              onSeoUpdated={onSeoUpdated}
             />
           )}
         </main>

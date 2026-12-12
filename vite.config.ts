@@ -25,10 +25,10 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/',
-          name: 'LeadPulse AI',
-          short_name: 'LeadPulse',
+          name: 'VeloLead',
+          short_name: 'VeloLead',
           description:
-            'Find decision-makers, enrich company data, and generate hyper-personalized cold outreach emails and LinkedIn DMs in seconds.',
+            'Find decision-makers, enrich company data, and generate hyper-personalized cold outreach emails and LinkedIn DMs in seconds with VeloLead.',
           theme_color: '#0F172A',
           background_color: '#FAFAFA',
           display: 'standalone',

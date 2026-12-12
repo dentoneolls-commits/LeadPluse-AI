@@ -4,37 +4,28 @@ import {
   Globe,
   Download,
   Save,
-  Database,
   ShieldAlert,
 } from 'lucide-react';
-import {
-  collection,
-  doc,
-  onSnapshot,
-  orderBy,
-  query,
-  setDoc,
-} from 'firebase/firestore';
-import { initFirebaseServices, handleFirestoreError, OperationType } from '../firebase';
+import { loadAdminPayments, saveSeoSettingsRecord } from '../utils/veloLeadStore';
 import type { PaymentSubmission, SeoSettings } from '../types';
 
 interface AdminPanelViewProps {
   seoSettings: SeoSettings;
-  onOpenFirebaseConfig: () => void;
+  userPayments: PaymentSubmission[];
+  onSeoUpdated: (next: SeoSettings) => void;
 }
 
 export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
   seoSettings,
-  onOpenFirebaseConfig,
+  userPayments,
+  onSeoUpdated,
 }) => {
-  const [payments, setPayments] = useState<PaymentSubmission[]>([]);
-  const [paymentError, setPaymentError] = useState('');
-
+  const [payments, setPayments] = useState<PaymentSubmission[]>(userPayments);
   const [verificationCode, setVerificationCode] = useState(
     seoSettings.googleSiteVerification || ''
   );
   const [canonicalDomain, setCanonicalDomain] = useState(
-    seoSettings.canonicalDomain || 'https://leadpluse-ai.vercel.app'
+    seoSettings.canonicalDomain || 'https://velolead.com'
   );
   const [savingSeo, setSavingSeo] = useState(false);
   const [seoMessage, setSeoMessage] = useState('');
@@ -47,56 +38,36 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
   }, [seoSettings.googleSiteVerification, seoSettings.canonicalDomain]);
 
   useEffect(() => {
-    const { db } = initFirebaseServices();
-    if (!db) return;
-
-    const q = query(collection(db, 'payments'), orderBy('createdAt', 'desc'));
-    const unsub = onSnapshot(
-      q,
-      (snap) => {
-        const items: PaymentSubmission[] = snap.docs.map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<PaymentSubmission, 'id'>),
-        }));
-        setPayments(items);
-        setPaymentError('');
-      },
-      (err) => {
-        const handled = handleFirestoreError(err, OperationType.LIST, 'payments');
-        setPaymentError(handled.message);
-      }
-    );
-
-    return () => unsub();
-  }, []);
+    let active = true;
+    loadAdminPayments(userPayments).then((items) => {
+      if (active) setPayments(items);
+    });
+    return () => {
+      active = false;
+    };
+  }, [userPayments]);
 
   const handleSaveSeo = async (e: React.FormEvent) => {
     e.preventDefault();
-    const { db } = initFirebaseServices();
-    if (!db) return;
     setSavingSeo(true);
     setSeoMessage('');
     try {
-      const cleanDomain = canonicalDomain.trim().replace(/\/+$/, '');
-      await setDoc(doc(db, 'settings', 'seo'), {
+      const cleanDomain = (canonicalDomain.trim() || 'https://velolead.com').replace(/\/+$/, '');
+      const saved = await saveSeoSettingsRecord({
         googleSiteVerification: verificationCode.trim(),
         canonicalDomain: cleanDomain,
-        updatedAt: new Date().toISOString(),
       });
-      setSeoMessage('Saved Google Search Console settings to Firestore.');
+      onSeoUpdated(saved);
+      setSeoMessage('Saved Google Search Console settings.');
     } catch (err: unknown) {
-      const handled = handleFirestoreError(err, OperationType.WRITE, 'settings/seo');
-      setSeoMessage(`Error: ${handled.message}`);
+      setSeoMessage(err instanceof Error ? `Error: ${err.message}` : 'Failed to save SEO settings.');
     } finally {
       setSavingSeo(false);
     }
   };
 
   const handleDownloadSitemap = () => {
-    const liveBase = (
-      canonicalDomain.trim() ||
-      (typeof window !== 'undefined' ? window.location.origin : 'https://leadpluse-ai.vercel.app')
-    ).replace(/\/+$/, '');
+    const liveBase = (canonicalDomain.trim() || 'https://velolead.com').replace(/\/+$/, '');
     const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
@@ -116,27 +87,15 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
 
   return (
     <div className="space-y-8 max-w-5xl">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="font-display text-2xl font-bold text-slate-900">
-            Admin PayPal Ledger &amp; Search Console SEO
-          </h2>
-          <p className="text-sm text-slate-600 mt-1">
-            Monitor completed PayPal subscriptions and manage Google Search Console verification.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={onOpenFirebaseConfig}
-          className="min-h-[40px] px-4 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2 whitespace-nowrap shrink-0"
-        >
-          <Database className="w-4 h-4 text-blue-700" />
-          Firebase Config
-        </button>
+      <div>
+        <h2 className="font-display text-2xl font-bold text-slate-900">
+          Admin PayPal Ledger &amp; Search Console SEO
+        </h2>
+        <p className="text-sm text-slate-600 mt-1">
+          Monitor completed PayPal subscriptions and manage Google Search Console verification for VeloLead.
+        </p>
       </div>
 
-      {/* Real-Time PayPal Ledger */}
       <section className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -144,20 +103,14 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
               PayPal Live Transactions ({payments.length})
             </h3>
             <p className="text-xs text-slate-500">
-              PayPal payments automatically unlock Pro Plan features for 30 days in Firestore.
+              PayPal payments automatically unlock VeloLead Pro Plan features for 30 days.
             </p>
           </div>
           <div className="flex items-center gap-1.5 text-xs font-medium text-slate-600">
             <ShieldAlert className="w-4 h-4 text-blue-700" />
-            <span>24h Trial Anti-Abuse Active</span>
+            <span>24h Trial Active</span>
           </div>
         </div>
-
-        {paymentError && (
-          <div className="m-6 rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-xs text-red-800">
-            {paymentError}
-          </div>
-        )}
 
         {payments.length === 0 ? (
           <div className="p-8 text-center text-sm text-slate-500">
@@ -196,7 +149,6 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
         )}
       </section>
 
-      {/* Google Search Console & Sitemap Generator */}
       <section className="rounded-2xl border border-slate-200 bg-white p-6 space-y-5">
         <div className="flex items-center gap-2.5">
           <Globe className="w-5 h-5 text-blue-700" />
@@ -205,7 +157,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
               Google Search Console &amp; Sitemap Export
             </h3>
             <p className="text-xs text-slate-500">
-              Saved to Firestore <code className="font-mono">settings/seo</code> and dynamically applied to <code className="font-mono">&lt;meta name=&quot;google-site-verification&quot;&gt;</code> on load.
+              Dynamically applies your verification token to <code className="font-mono">&lt;meta name=&quot;google-site-verification&quot;&gt;</code> and exports <code className="font-mono">sitemap.xml</code>.
             </p>
           </div>
         </div>
@@ -234,7 +186,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
               type="url"
               value={canonicalDomain}
               onChange={(e) => setCanonicalDomain(e.target.value)}
-              placeholder="https://leadpluse-ai.vercel.app"
+              placeholder="https://velolead.com"
               className="w-full min-h-[44px] rounded-xl border border-slate-300 px-3.5 py-2.5 font-mono text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
             />
           </div>

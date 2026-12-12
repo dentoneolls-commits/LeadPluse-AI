@@ -16,6 +16,7 @@ export interface UserProfile {
   credits_remaining: number;
   trial_blocked_reason?: string | null;
   role: UserRole;
+  authMode?: 'supabase' | 'anonymous' | 'local_trial';
   createdAt?: string;
 }
 
