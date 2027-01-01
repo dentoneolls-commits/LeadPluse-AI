@@ -1,4 +1,4 @@
-import { supabase } from '../supabase';
+import { isSupabaseConfigured, supabase } from '../supabase';
 import type {
   EnrichedLead,
   OfferProfile,
@@ -54,7 +54,7 @@ export async function loadWorkspaceData(
     offerDescription: 'Done-for-you B2B client acquisition and conversion optimization',
     targetResult: '15+ qualified sales calls in 60 days',
     caseStudyProof: 'Helped a B2B client add $45k in new pipeline inside 45 days',
-    bookingLink: 'https://cal.com/your-team/intro',
+    bookingLink: 'https://example.com/book',
     updatedAt: new Date().toISOString(),
   };
 
@@ -62,7 +62,7 @@ export async function loadWorkspaceData(
   let offerProfile = readJson<OfferProfile>(OFFER_KEY(uid), defaultOffer);
   let payments = readJson<PaymentSubmission[]>(PAYMENTS_KEY(uid), []);
 
-  if (authMode !== 'local_trial') {
+  if (authMode !== 'local_trial' && isSupabaseConfigured && supabase) {
     try {
       const [leadsRes, offerRes, paymentsRes] = await Promise.all([
         supabase
@@ -151,7 +151,7 @@ export async function updateProfileCreditsOrStatus(
   const updated: UserProfile = { ...profile, ...patch };
   saveLocalTrialSession(updated);
 
-  if (profile.authMode !== 'local_trial') {
+  if (profile.authMode !== 'local_trial' && isSupabaseConfigured && supabase) {
     try {
       await supabase
         .from('profiles')
@@ -192,7 +192,7 @@ export async function saveLeadRecord(
     ...payload,
   };
 
-  if (authMode !== 'local_trial') {
+  if (authMode !== 'local_trial' && isSupabaseConfigured && supabase) {
     try {
       const { data, error } = await supabase
         .from('enriched_leads')
@@ -247,7 +247,7 @@ export async function updateLeadRecord(
   );
   writeJson(LEADS_KEY(uid), next);
 
-  if (authMode !== 'local_trial') {
+  if (authMode !== 'local_trial' && isSupabaseConfigured && supabase) {
     try {
       const dbPatch: Record<string, unknown> = { updated_at: updatedAt };
       if (patch.status !== undefined) dbPatch.status = patch.status;
@@ -271,7 +271,7 @@ export async function deleteLeadRecord(
   const next = existing.filter((l) => l.id !== leadId);
   writeJson(LEADS_KEY(uid), next);
 
-  if (authMode !== 'local_trial') {
+  if (authMode !== 'local_trial' && isSupabaseConfigured && supabase) {
     try {
       await supabase.from('enriched_leads').delete().eq('id', leadId).eq('uid', uid);
     } catch {
@@ -288,7 +288,7 @@ export async function saveOfferProfileRecord(
 ): Promise<OfferProfile> {
   writeJson(OFFER_KEY(offer.uid), offer);
 
-  if (authMode !== 'local_trial') {
+  if (authMode !== 'local_trial' && isSupabaseConfigured && supabase) {
     try {
       await supabase.from('offer_profiles').upsert(
         {
@@ -319,7 +319,7 @@ export async function recordPayPalPayment(
     ...paymentInput,
   };
 
-  if (profile.authMode !== 'local_trial') {
+  if (profile.authMode !== 'local_trial' && isSupabaseConfigured && supabase) {
     try {
       const { data, error } = await supabase
         .from('payments')
@@ -367,10 +367,11 @@ export async function recordPayPalPayment(
 
 export async function loadSeoSettings(): Promise<SeoSettings> {
   const fallback: SeoSettings = {
-    googleSiteVerification: 'ZUUd5e-XCyNfSoGddmdyZ2jhKIJxr1fKt9aVWX_qN9k',
-    canonicalDomain: 'https://velolead.com',
+    googleSiteVerification: import.meta.env.VITE_GOOGLE_SITE_VERIFICATION || '',
+    canonicalDomain: import.meta.env.VITE_APP_URL || 'https://example.com',
   };
   const local = readJson<SeoSettings>(SEO_KEY, fallback);
+  if (!isSupabaseConfigured || !supabase) return local;
   try {
     const { data, error } = await supabase
       .from('seo_settings')
@@ -401,6 +402,7 @@ export async function saveSeoSettingsRecord(settings: SeoSettings): Promise<SeoS
     updatedAt: new Date().toISOString(),
   };
   writeJson(SEO_KEY, updated);
+  if (!isSupabaseConfigured || !supabase) return updated;
   try {
     await supabase.from('seo_settings').upsert(
       {
@@ -418,6 +420,7 @@ export async function saveSeoSettingsRecord(settings: SeoSettings): Promise<SeoS
 }
 
 export async function loadAdminPayments(fallbackPayments: PaymentSubmission[]): Promise<PaymentSubmission[]> {
+  if (!isSupabaseConfigured || !supabase) return fallbackPayments;
   try {
     const { data, error } = await supabase
       .from('payments')

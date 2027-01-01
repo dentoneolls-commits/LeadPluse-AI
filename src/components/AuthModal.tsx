@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { X, ArrowRight, KeyRound, ShieldCheck } from 'lucide-react';
-import { supabase } from '../supabase';
+import { isSupabaseConfigured, supabase } from '../supabase';
 import {
   activateLocalTrialFallback,
   getSavedLocalTrialSession,
@@ -56,27 +56,29 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   if (!open) return null;
 
   const enterFallbackTrialSession = async (enteredEmail: string, enteredBusiness: string) => {
-    try {
-      const { data: anonData, error: anonError } = await supabase.auth.signInAnonymously({
-        options: {
-          data: {
-            email: enteredEmail,
-            business_name: enteredBusiness || undefined,
+    if (isSupabaseConfigured && supabase) {
+      try {
+        const { data: anonData, error: anonError } = await supabase.auth.signInAnonymously({
+          options: {
+            data: {
+              email: enteredEmail,
+              business_name: enteredBusiness || undefined,
+            },
           },
-        },
-      });
-      if (!anonError && anonData?.user) {
-        const profile = await provisionSupabaseUserProfile(
-          anonData.user,
-          enteredEmail,
-          enteredBusiness
-        );
-        onSessionReady(profile);
-        onClose();
-        return;
+        });
+        if (!anonError && anonData?.user) {
+          const profile = await provisionSupabaseUserProfile(
+            anonData.user,
+            enteredEmail,
+            enteredBusiness
+          );
+          onSessionReady(profile);
+          onClose();
+          return;
+        }
+      } catch {
+        // Anonymous auth may be disabled; seamlessly use local browser trial session below
       }
-    } catch {
-      // Anonymous auth may be disabled; seamlessly use local browser trial session below
     }
 
     const fallbackProfile = await activateLocalTrialFallback(enteredEmail, enteredBusiness);
@@ -98,13 +100,33 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setLoading(true);
     try {
       if (mode === 'reset') {
+        if (!isSupabaseConfigured || !supabase) {
+          throw new Error('Password reset requires Supabase Auth to be configured by the site owner.');
+        }
+        const defaultAppUrl = import.meta.env.VITE_APP_URL || 'https://example.com';
         const { error: resetErr } = await supabase.auth.resetPasswordForEmail(trimmedEmail, {
-          redirectTo: typeof window !== 'undefined' ? window.location.origin : 'https://velolead.com',
+          redirectTo: typeof window !== 'undefined' ? window.location.origin : defaultAppUrl,
         });
         if (resetErr) {
           throw new Error(resetErr.message);
         }
         setNotice('Password reset link sent to your email address.');
+        return;
+      }
+
+      if (!isSupabaseConfigured || !supabase) {
+        if (mode === 'login') {
+          const localTrial = getSavedLocalTrialSession();
+          if (
+            localTrial &&
+            normalizeEmailAddress(localTrial.email) === normalizeEmailAddress(trimmedEmail)
+          ) {
+            onSessionReady(localTrial);
+            onClose();
+            return;
+          }
+        }
+        await enterFallbackTrialSession(trimmedEmail, businessName);
         return;
       }
 
@@ -304,7 +326,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   type="text"
                   value={businessName}
                   onChange={(e) => setBusinessName(e.target.value)}
-                  placeholder="Apex Revenue Partners"
+                  placeholder="Example Company"
                   className="w-full min-h-[44px] rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
                 />
               </div>
@@ -320,7 +342,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="founder@company.com"
+                placeholder="user@example.com"
                 className="w-full min-h-[44px] rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
               />
             </div>

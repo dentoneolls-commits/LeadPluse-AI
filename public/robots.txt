@@ -3,4 +3,4 @@ Allow: /
 Disallow: /dashboard
 Disallow: /admin
 
-Sitemap: https://velolead.com/sitemap.xml
+Sitemap: https://example.com/sitemap.xml

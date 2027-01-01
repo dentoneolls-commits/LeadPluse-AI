@@ -152,8 +152,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
     !isProActive &&
     (userProfile.subscription_status === 'expired' || trialEndsMs <= nowMs);
   const isLocked = isTrialExpired || (!isProActive && userProfile.credits_remaining <= 0);
+  const adminEmail = (import.meta.env.VITE_ADMIN_EMAIL || '').trim().toLowerCase();
   const isAdmin =
-    userProfile.role === 'admin' || userProfile.email.toLowerCase() === 'dentoneolls@gmail.com';
+    userProfile.role === 'admin' ||
+    (Boolean(adminEmail) && userProfile.email.toLowerCase() === adminEmail);
 
   const selectedLead = leads.find((l) => l.id === selectedLeadId) || null;
 
@@ -741,7 +743,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     required
                     value={enrichInput}
                     onChange={(e) => setEnrichInput(e.target.value)}
-                    placeholder="e.g. stripe.com  OR  Paste a prospect's LinkedIn About section / company bio..."
+                    placeholder="e.g. example.com  OR  Paste a prospect's LinkedIn About section / company bio..."
                     className="w-full rounded-xl border border-slate-300 px-3.5 py-3 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
                   />
                 </div>
@@ -1088,7 +1090,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     required
                     value={offerCompany}
                     onChange={(e) => setOfferCompany(e.target.value)}
-                    placeholder="Apex Growth Partners"
+                    placeholder="Example Agency"
                     className="w-full min-h-[44px] rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
                   />
                 </div>
@@ -1132,7 +1134,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     rows={2}
                     value={offerCaseStudy}
                     onChange={(e) => setOfferCaseStudy(e.target.value)}
-                    placeholder="Helped BrightSmile Dental in Nairobi add KES 2.1M in new patient revenue in 45 days."
+                    placeholder="Helped a B2B client add $48,000 in new pipeline within 45 days."
                     className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
                   />
                 </div>
@@ -1146,7 +1148,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     type="url"
                     value={offerBookingLink}
                     onChange={(e) => setOfferBookingLink(e.target.value)}
-                    placeholder="https://cal.com/your-name/15min"
+                    placeholder="https://example.com/book"
                     className="w-full min-h-[44px] rounded-xl border border-slate-300 px-3.5 py-2.5 font-mono text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
                   />
                 </div>

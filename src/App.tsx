@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import React, { useEffect, useState } from 'react';
-import { supabase } from './supabase';
+import { isSupabaseConfigured, supabase } from './supabase';
 import {
   clearLocalTrialSession,
   getSavedLocalTrialSession,
@@ -31,8 +31,8 @@ export default function App() {
   const [leads, setLeads] = useState<EnrichedLead[]>([]);
   const [userPayments, setUserPayments] = useState<PaymentSubmission[]>([]);
   const [seoSettings, setSeoSettings] = useState<SeoSettings>({
-    googleSiteVerification: 'ZUUd5e-XCyNfSoGddmdyZ2jhKIJxr1fKt9aVWX_qN9k',
-    canonicalDomain: 'https://velolead.com',
+    googleSiteVerification: import.meta.env.VITE_GOOGLE_SITE_VERIFICATION || '',
+    canonicalDomain: import.meta.env.VITE_APP_URL || 'https://example.com',
   });
 
   const [authModalOpen, setAuthModalOpen] = useState(false);
@@ -73,6 +73,17 @@ export default function App() {
     loadSeoSettings().then((loadedSeo) => {
       if (active) setSeoSettings(loadedSeo);
     });
+
+    if (!isSupabaseConfigured || !supabase) {
+      const localTrial = getSavedLocalTrialSession();
+      if (active && localTrial) {
+        setUserProfile(localTrial);
+      }
+      if (active) setAuthReady(true);
+      return () => {
+        active = false;
+      };
+    }
 
     supabase.auth.getSession().then(async ({ data }) => {
       if (!active) return;
@@ -133,7 +144,9 @@ export default function App() {
 
   const handleLogout = async () => {
     try {
-      await supabase.auth.signOut();
+      if (isSupabaseConfigured && supabase) {
+        await supabase.auth.signOut();
+      }
     } catch {
       // ignore signOut errors on local trial sessions
     }

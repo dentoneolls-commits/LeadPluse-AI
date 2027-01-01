@@ -24,8 +24,9 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
   const [verificationCode, setVerificationCode] = useState(
     seoSettings.googleSiteVerification || ''
   );
+  const defaultAppUrl = (import.meta.env.VITE_APP_URL || 'https://example.com').replace(/\/+$/, '');
   const [canonicalDomain, setCanonicalDomain] = useState(
-    seoSettings.canonicalDomain || 'https://velolead.com'
+    seoSettings.canonicalDomain || defaultAppUrl
   );
   const [savingSeo, setSavingSeo] = useState(false);
   const [seoMessage, setSeoMessage] = useState('');
@@ -52,7 +53,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
     setSavingSeo(true);
     setSeoMessage('');
     try {
-      const cleanDomain = (canonicalDomain.trim() || 'https://velolead.com').replace(/\/+$/, '');
+      const cleanDomain = (canonicalDomain.trim() || defaultAppUrl).replace(/\/+$/, '');
       const saved = await saveSeoSettingsRecord({
         googleSiteVerification: verificationCode.trim(),
         canonicalDomain: cleanDomain,
@@ -67,7 +68,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
   };
 
   const handleDownloadSitemap = () => {
-    const liveBase = (canonicalDomain.trim() || 'https://velolead.com').replace(/\/+$/, '');
+    const liveBase = (canonicalDomain.trim() || defaultAppUrl).replace(/\/+$/, '');
     const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
@@ -186,7 +187,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
               type="url"
               value={canonicalDomain}
               onChange={(e) => setCanonicalDomain(e.target.value)}
-              placeholder="https://velolead.com"
+              placeholder="https://example.com"
               className="w-full min-h-[44px] rounded-xl border border-slate-300 px-3.5 py-2.5 font-mono text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
             />
           </div>

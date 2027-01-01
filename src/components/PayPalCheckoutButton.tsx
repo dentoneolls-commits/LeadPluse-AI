@@ -4,8 +4,7 @@ import { recordPayPalPayment } from '../utils/veloLeadStore';
 import type { PaymentSubmission, UserProfile } from '../types';
 
 export const PAYPAL_LIVE_CLIENT_ID =
-  import.meta.env.VITE_PAYPAL_CLIENT_ID ||
-  'BAAdigt4bbp-Pp8kCMnm0QRhv8r2mDsYYKutt5IceM2Pw8eqRIy4KaWDlaOsvGLIbOdlYNzvYB5zhuNTng';
+  (import.meta.env.VITE_PAYPAL_CLIENT_ID || '').trim();
 
 interface PayPalButtonsInstance {
   isEligible?: () => boolean;
@@ -167,6 +166,10 @@ export const PayPalCheckoutButton: React.FC<PayPalCheckoutButtonProps> = ({
 
   useEffect(() => {
     if (!configState.ready) return;
+    if (!configState.clientId) {
+      setLoadingSdk(false);
+      return;
+    }
 
     let cancelled = false;
     const mountedInstances: PayPalButtonsInstance[] = [];
@@ -395,24 +398,30 @@ export const PayPalCheckoutButton: React.FC<PayPalCheckoutButtonProps> = ({
         </div>
       )}
 
-      <div className="relative min-h-[104px]">
-        {loadingSdk && (
-          <div className="absolute inset-0 z-10 bg-white space-y-2.5">
-            <div className="h-[46px] rounded-xl bg-slate-100 animate-pulse flex items-center justify-center text-xs font-medium text-slate-500">
-              Loading PayPal &amp; Debit/Credit Card Checkout...
-            </div>
-            <div className="h-[46px] rounded-xl bg-slate-100 animate-pulse" />
-          </div>
-        )}
-
-        <div className="space-y-2.5">
-          <div ref={paypalContainerRef} className="w-full min-h-[46px]" />
-          <div
-            ref={cardContainerRef}
-            className={cardEligible ? 'w-full min-h-[46px]' : 'hidden'}
-          />
+      {configState.ready && !configState.clientId ? (
+        <div className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs font-medium text-amber-900">
+          PayPal checkout is not configured yet. Set <code className="font-mono">VITE_PAYPAL_CLIENT_ID</code> (and <code className="font-mono">PAYPAL_CLIENT_ID</code> / <code className="font-mono">PAYPAL_CLIENT_SECRET</code> for server verification) in your environment to enable live PayPal and card payments.
         </div>
-      </div>
+      ) : (
+        <div className="relative min-h-[104px]">
+          {loadingSdk && (
+            <div className="absolute inset-0 z-10 bg-white space-y-2.5">
+              <div className="h-[46px] rounded-xl bg-slate-100 animate-pulse flex items-center justify-center text-xs font-medium text-slate-500">
+                Loading PayPal &amp; Debit/Credit Card Checkout...
+              </div>
+              <div className="h-[46px] rounded-xl bg-slate-100 animate-pulse" />
+            </div>
+          )}
+
+          <div className="space-y-2.5">
+            <div ref={paypalContainerRef} className="w-full min-h-[46px]" />
+            <div
+              ref={cardContainerRef}
+              className={cardEligible ? 'w-full min-h-[46px]' : 'hidden'}
+            />
+          </div>
+        </div>
+      )}
 
       {error && (
         <div className="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-xs font-medium text-red-800">

@@ -320,7 +320,7 @@ async function startServer() {
         `- What We Sell: ${offerProfile.offerDescription || 'Done-for-you B2B outbound lead generation & appointment setting'}`,
         `- Target Result: ${offerProfile.targetResult || '15+ qualified sales calls in 60 days'}`,
         `- Case Study Proof: ${offerProfile.caseStudyProof || 'Helped a B2B client add $48k in pipeline within 45 days'}`,
-        `- Booking Link: ${offerProfile.bookingLink || 'https://cal.com/team/discovery'}`,
+        `- Booking Link: ${offerProfile.bookingLink || 'https://example.com/book'}`,
         ``,
         `OUTPUT ASSETS REQUIRED:`,
         `1. emailSequence: Array of exactly 3 steps (step: 1, 2, 3). Step 1 is Initial Pitch, Step 2 is Follow-Up 1 (3 days later), Step 3 is Follow-Up 2 (breakup/value nudge). Each with a high-converting short subject line and crisp body (<130 words).`,
@@ -373,17 +373,18 @@ async function startServer() {
     }
   });
 
-  const PAYPAL_LIVE_CLIENT_ID =
-    process.env.VITE_PAYPAL_CLIENT_ID ||
-    'BAAdigt4bbp-Pp8kCMnm0QRhv8r2mDsYYKutt5IceM2Pw8eqRIy4KaWDlaOsvGLIbOdlYNzvYB5zhuNTng';
-  const PAYPAL_API_BASE = 'https://api-m.paypal.com';
+  const PAYPAL_CLIENT_ID =
+    (process.env.PAYPAL_CLIENT_ID || process.env.VITE_PAYPAL_CLIENT_ID || '').trim();
+  const PAYPAL_API_BASE = (process.env.PAYPAL_API_BASE || 'https://api-m.paypal.com')
+    .trim()
+    .replace(/\/+$/, '');
 
   async function getPayPalAccessToken(): Promise<string> {
-    const clientSecret = process.env.PAYPAL_CLIENT_SECRET;
-    if (!clientSecret) {
-      throw new Error('PAYPAL_CLIENT_SECRET is not configured on the server.');
+    const clientSecret = (process.env.PAYPAL_CLIENT_SECRET || '').trim();
+    if (!PAYPAL_CLIENT_ID || !clientSecret) {
+      throw new Error('PAYPAL_CLIENT_ID and PAYPAL_CLIENT_SECRET must be configured on the server.');
     }
-    const auth = Buffer.from(`${PAYPAL_LIVE_CLIENT_ID}:${clientSecret}`).toString('base64');
+    const auth = Buffer.from(`${PAYPAL_CLIENT_ID}:${clientSecret}`).toString('base64');
     const tokenResp = await fetch(`${PAYPAL_API_BASE}/v1/oauth2/token`, {
       method: 'POST',
       headers: {
@@ -402,7 +403,7 @@ async function startServer() {
   let paypalServerVerifiedCache: { checkedAt: number; ok: boolean } | null = null;
 
   async function isPayPalServerVerified(): Promise<boolean> {
-    if (!process.env.PAYPAL_CLIENT_SECRET) return false;
+    if (!PAYPAL_CLIENT_ID || !process.env.PAYPAL_CLIENT_SECRET?.trim()) return false;
     const now = Date.now();
     if (paypalServerVerifiedCache && now - paypalServerVerifiedCache.checkedAt < 5 * 60 * 1000) {
       return paypalServerVerifiedCache.ok;
@@ -424,13 +425,18 @@ async function startServer() {
   app.get('/api/paypal/config', async (_req: Request, res: Response) => {
     const serverVerificationEnabled = await isPayPalServerVerified();
     res.json({
-      clientId: PAYPAL_LIVE_CLIENT_ID,
+      clientId: PAYPAL_CLIENT_ID,
       serverVerificationEnabled,
     });
   });
 
   app.post('/api/paypal/create-order', async (req: Request, res: Response) => {
     try {
+      if (!PAYPAL_CLIENT_ID || !process.env.PAYPAL_CLIENT_SECRET?.trim()) {
+        return res.status(503).json({
+          error: 'PayPal checkout is not configured yet. Set PAYPAL_CLIENT_ID and PAYPAL_CLIENT_SECRET.',
+        });
+      }
       const currency = typeof req.body?.currency === 'string' ? req.body.currency.toUpperCase() : 'USD';
       const allowedCurrencies = new Set(['USD', 'EUR', 'GBP', 'CAD', 'AUD']);
       const safeCurrency = allowedCurrencies.has(currency) ? currency : 'USD';

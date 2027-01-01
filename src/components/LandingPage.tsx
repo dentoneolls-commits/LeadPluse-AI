@@ -362,13 +362,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <footer className="flex items-center gap-4 pt-4 border-t border-slate-200">
                   <img
                     src="/src/assets/images/avatar_founder_east_africa_1796046178356.jpg"
-                    alt="Daniel Kamau, Founder at Savanna Growth Agency"
+                    alt="Alex Morgan, VP of Growth at Example Corp"
                     referrerPolicy="no-referrer"
                     className="w-12 h-12 rounded-full object-cover border border-slate-200 shrink-0"
                   />
                   <div>
-                    <div className="text-sm font-bold text-slate-900">Daniel Kamau</div>
-                    <div className="text-xs text-slate-600">Founder, Savanna Growth Agency · Nairobi</div>
+                    <div className="text-sm font-bold text-slate-900">Alex Morgan</div>
+                    <div className="text-xs text-slate-600">VP of Growth, Example Corp</div>
                   </div>
                 </footer>
               </blockquote>
@@ -380,13 +380,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <footer className="flex items-center gap-4 pt-4 border-t border-slate-200">
                   <img
                     src="/src/assets/images/avatar_vp_sales_1796046177973.jpg"
-                    alt="Rachel Lindqvist, VP of Sales at MetricFlow"
+                    alt="Jordan Taylor, Head of Sales at Sample Co"
                     referrerPolicy="no-referrer"
                     className="w-12 h-12 rounded-full object-cover border border-slate-200 shrink-0"
                   />
                   <div>
-                    <div className="text-sm font-bold text-slate-900">Rachel Lindqvist</div>
-                    <div className="text-xs text-slate-600">VP of Sales, MetricFlow B2B · London</div>
+                    <div className="text-sm font-bold text-slate-900">Jordan Taylor</div>
+                    <div className="text-xs text-slate-600">Head of Sales, Sample Co</div>
                   </div>
                 </footer>
               </blockquote>
@@ -510,12 +510,18 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <span aria-hidden="true">·</span>
             <span>&copy; {new Date().getFullYear()} VeloLead</span>
             <span aria-hidden="true">·</span>
-            <a href="https://velolead.com" className="hover:text-slate-900">
-              velolead.com
+            <a
+              href={import.meta.env.VITE_APP_URL || 'https://example.com'}
+              className="hover:text-slate-900"
+            >
+              {(import.meta.env.VITE_APP_URL || 'https://example.com').replace(/^https?:\/\//, '').replace(/\/+$/, '')}
             </a>
             <span aria-hidden="true">·</span>
-            <a href="mailto:support@velolead.com" className="hover:text-slate-900">
-              support@velolead.com
+            <a
+              href={`mailto:${import.meta.env.VITE_SUPPORT_EMAIL || 'support@example.com'}`}
+              className="hover:text-slate-900"
+            >
+              {import.meta.env.VITE_SUPPORT_EMAIL || 'support@example.com'}
             </a>
           </div>
           <div className="flex flex-wrap items-center gap-5">

@@ -1,5 +1,5 @@
 import type { User } from '@supabase/supabase-js';
-import { supabase } from '../supabase';
+import { isSupabaseConfigured, supabase } from '../supabase';
 import type { UserProfile } from '../types';
 
 export const TRIAL_DURATION_MS = 24 * 60 * 60 * 1000; // 24 hours
@@ -133,11 +133,13 @@ export async function buildTrialProfile(
     businessName?.trim() ||
     (cleanEmail.includes('@') ? cleanEmail.split('@')[0] : '') ||
     'VeloLead Workspace';
-  const isOwnerAdmin = cleanEmail.toLowerCase() === 'dentoneolls@gmail.com';
+  const configuredAdminEmail = (import.meta.env.VITE_ADMIN_EMAIL || '').trim().toLowerCase();
+  const isOwnerAdmin =
+    Boolean(configuredAdminEmail) && cleanEmail.toLowerCase() === configuredAdminEmail;
 
   return {
     uid,
-    email: cleanEmail || 'trial@velolead.com',
+    email: cleanEmail || 'trial@example.com',
     normalizedEmail,
     deviceFingerprint,
     businessName: cleanBusiness,
@@ -172,7 +174,7 @@ export async function activateLocalTrialFallback(
   const uid = supabaseAnonUid || `trial_${emailHash.slice(0, 20)}`;
   const profile = await buildTrialProfile(
     uid,
-    email.trim() || 'trial@velolead.com',
+    email.trim() || 'trial@example.com',
     businessName,
     supabaseAnonUid ? 'anonymous' : 'local_trial'
   );
@@ -213,10 +215,12 @@ function mapSupabaseRowToProfile(row: Record<string, unknown>, fallbackUser: Use
     credits_remaining:
       typeof row.credits_remaining === 'number' ? row.credits_remaining : TRIAL_CREDITS,
     trial_blocked_reason: row.trial_blocked_reason ? String(row.trial_blocked_reason) : null,
-    role:
-      email.toLowerCase() === 'dentoneolls@gmail.com'
+    role: (() => {
+      const configuredAdminEmail = (import.meta.env.VITE_ADMIN_EMAIL || '').trim().toLowerCase();
+      return Boolean(configuredAdminEmail) && email.toLowerCase() === configuredAdminEmail
         ? 'admin'
-        : (row.role as UserProfile['role']) || 'user',
+        : (row.role as UserProfile['role']) || 'user';
+    })(),
     authMode: fallbackUser.is_anonymous ? 'anonymous' : 'supabase',
     createdAt: row.created_at ? String(row.created_at) : startIso,
   };
@@ -231,7 +235,7 @@ export async function provisionSupabaseUserProfile(
     emailOverride?.trim() ||
     user.email ||
     (typeof user.user_metadata?.email === 'string' ? user.user_metadata.email : '') ||
-    'trial@velolead.com';
+    'trial@example.com';
   const resolvedBusiness =
     businessNameOverride?.trim() ||
     (typeof user.user_metadata?.business_name === 'string'
@@ -240,20 +244,22 @@ export async function provisionSupabaseUserProfile(
     undefined;
 
   // 1. Try reading from Supabase `profiles` table if available
-  try {
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', user.id)
-      .maybeSingle();
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', user.id)
+        .maybeSingle();
 
-    if (!error && data) {
-      const mapped = mapSupabaseRowToProfile(data as Record<string, unknown>, user);
-      saveLocalTrialSession(mapped);
-      return mapped;
+      if (!error && data) {
+        const mapped = mapSupabaseRowToProfile(data as Record<string, unknown>, user);
+        saveLocalTrialSession(mapped);
+        return mapped;
+      }
+    } catch {
+      // Table may not exist yet; continue cleanly
     }
-  } catch {
-    // Table may not exist yet; continue cleanly
   }
 
   // 2. Build profile from user_metadata or fresh 24-hour trial
@@ -293,26 +299,28 @@ export async function provisionSupabaseUserProfile(
   }
 
   // 3. Best-effort persist to Supabase `profiles` table
-  try {
-    await supabase.from('profiles').upsert(
-      {
-        id: baseProfile.uid,
-        email: baseProfile.email,
-        normalized_email: baseProfile.normalizedEmail,
-        device_fingerprint: baseProfile.deviceFingerprint,
-        business_name: baseProfile.businessName,
-        trial_starts_at: baseProfile.trial_starts_at,
-        trial_ends_at: baseProfile.trial_ends_at,
-        subscription_status: baseProfile.subscription_status,
-        subscription_expires_at: baseProfile.subscription_expires_at,
-        credits_remaining: baseProfile.credits_remaining,
-        role: baseProfile.role,
-        created_at: baseProfile.createdAt,
-      },
-      { onConflict: 'id' }
-    );
-  } catch {
-    // Gracefully keep local + user_metadata persistence if table hasn't been created
+  if (isSupabaseConfigured && supabase) {
+    try {
+      await supabase.from('profiles').upsert(
+        {
+          id: baseProfile.uid,
+          email: baseProfile.email,
+          normalized_email: baseProfile.normalizedEmail,
+          device_fingerprint: baseProfile.deviceFingerprint,
+          business_name: baseProfile.businessName,
+          trial_starts_at: baseProfile.trial_starts_at,
+          trial_ends_at: baseProfile.trial_ends_at,
+          subscription_status: baseProfile.subscription_status,
+          subscription_expires_at: baseProfile.subscription_expires_at,
+          credits_remaining: baseProfile.credits_remaining,
+          role: baseProfile.role,
+          created_at: baseProfile.createdAt,
+        },
+        { onConflict: 'id' }
+      );
+    } catch {
+      // Gracefully keep local + user_metadata persistence if table hasn't been created
+    }
   }
 
   saveLocalTrialSession(baseProfile);
